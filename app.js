@@ -15,16 +15,17 @@ const DEFAULT_FILTER = { town: 'All', jt: 'All', hr: 'All', sort: 'new' };
 const COLORS = ['#2f7d4f', '#1f7a8c', '#c77700', '#e23744', '#8e5cf0', '#0a84ff'];
 const WA_TEXT = 'Hi, I saw your vacancy on MyJoli and would like to apply.';
 const TOUR = [
-  { h: 'Work near you', p: 'Browse part-time and full-time vacancies at shops across Kerala.' },
-  { h: 'Filter in seconds', p: 'Tap Filters to pick your town, job type, hours and sort order.' },
-  { h: 'Apply directly', p: 'Open a vacancy, sign in with Google, then WhatsApp or call the shop.' },
-  { h: 'Hiring?', p: 'Sign in with your mobile number to post. Your first 30 days are free.' }
+  { h: 'Two sides, one app', p: 'Find work to browse and apply. Hire staff to post a vacancy. Switch at the top at any time.' },
+  { h: 'Filter in seconds', p: 'Tap Filters to choose town, job type, hours and sort order.' },
+  { h: 'Apply directly', p: 'Sign in with Google, then WhatsApp or call the shop.' },
+  { h: 'Hiring staff?', p: 'Sign in with your mobile number to post. Your first 30 days are free.' }
 ];
 
 const S = {
   user: null, ready: false,
   jobs: [], mine: [],
-  screen: 'browse',
+  mode: localStorage.getItem('myjoli_mode') === 'hire' ? 'hire' : 'seek',
+  tab: null,
   filter: { ...DEFAULT_FILTER, q: '' },
   draft: null,
   modal: null, pendingJob: null, contact: null,
@@ -36,6 +37,7 @@ const S = {
   installEvt: null,
   applied: new Set(JSON.parse(localStorage.getItem('myjoli_applied') || '[]'))
 };
+S.tab = S.mode === 'hire' ? 'mine' : 'find';
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -45,6 +47,7 @@ const colorFor = n => COLORS[[...String(n)].reduce((a, c) => a + c.charCodeAt(0)
 const msLeft = j => (j.expiresAt?.toMillis?.() ?? 0) - Date.now();
 const daysLeft = j => Math.max(0, Math.ceil(msLeft(j) / DAY));
 const mask = p => p.slice(0, 2) + ' ••• ••' + p.slice(-2);
+const isOwn = j => !!(S.user && j.ownerUid === S.user.uid);
 const findJob = id => S.jobs.find(j => j.id === id) || S.mine.find(j => j.id === id);
 const createdMs = j => j.createdAt?.toMillis?.() ?? Date.now();
 const payNum = j => Number(String(j.pay).replace(/[^\d.]/g, '')) || 0;
@@ -121,7 +124,8 @@ async function ensureUser(uid, role) {
 
 /* ---------- rendering ---------- */
 function render() {
-  const page = S.screen === 'shop' ? shopHTML() : browseHTML();
+  document.body.dataset.mode = S.mode;
+  const page = S.mode === 'hire' ? hireHTML() : seekHTML();
   $('app').innerHTML =
     page +
     dockHTML() +
@@ -133,7 +137,7 @@ function render() {
 // Live data updates should not close an open sheet or wipe the search box.
 function refresh() {
   if (S.modal || S.tour) return;
-  if (S.screen === 'browse' && $('results')) {
+  if (S.mode === 'seek' && S.tab === 'find' && $('results')) {
     $('bar').innerHTML = barHTML();
     $('results').innerHTML = resultsHTML();
   } else {
@@ -150,25 +154,22 @@ function toast(msg) {
 
 function accountChip() {
   return S.user
-    ? `<button class="filter-btn" data-act="account" aria-label="Account">${esc((S.user.displayName || S.user.phoneNumber || 'Account').split(' ')[0])}</button>`
-    : `<button class="filter-btn" data-act="signin">Sign in</button>`;
+    ? `<button class="link-btn sm" data-act="account" aria-label="Account">${esc((S.user.displayName || S.user.phoneNumber || 'Account').split(' ')[0])}</button>`
+    : `<button class="link-btn sm" data-act="signin">Sign in</button>`;
 }
 
 function jobRow(j) {
-  const pt = j.jt === 'Part-time';
   const applied = S.applied.has(j.id);
-  const own = S.user && j.ownerUid === S.user.uid;
+  const own = isOwn(j);
+  const pt = j.jt === 'Part-time';
   return `
-  <button class="job" data-act="open" data-id="${esc(j.id)}" aria-label="${esc(j.shop)}, ${esc(j.jt)}, Rs ${esc(j.pay)} ${esc(j.unit)}, ${esc(j.town)}">
-    <span class="logo" style="background:${colorFor(j.shop)}" aria-hidden="true">${esc(initials(j.shop))}</span>
+  <button class="job" data-act="open" data-id="${esc(j.id)}" aria-label="${esc(j.shop)}, ${esc(j.jt)}, Rs ${esc(j.pay)} ${esc(j.unit)}, ${esc(j.town)}" style="--c:${colorFor(j.shop)}">
+    <span class="mono" aria-hidden="true">${esc(initials(j.shop))}</span>
     <span class="meta">
-      <span class="name">${esc(j.shop)}${own ? ' · <span class="blue">Yours</span>' : ''}</span>
+      <span class="name">${esc(j.shop)}${own ? '<em>Yours</em>' : ''}</span>
       <span class="desc">${esc(j.desc)}</span>
       <span class="tags">
-        <span class="tag ${pt ? 'pt' : 'ft'}">${esc(j.jt)}</span>
-        <span class="tag">${esc(j.hrs)} hrs/day</span>
-        <span class="tag">${esc(j.town)}</span>
-        ${applied ? '<span class="tag ok">Applied</span>' : ''}
+        <span class="tag ${pt ? 'pt' : ''}">${esc(j.jt)}</span> · <span class="tag">${esc(j.hrs)} hrs a day</span> · <span class="tag">${esc(j.town)}</span>${applied ? ' · <span class="tag ok">Applied</span>' : ''}
       </span>
     </span>
     <span class="pay">Rs ${esc(j.pay)}<small>${esc(j.unit)}</small></span>
@@ -181,15 +182,13 @@ function barHTML() {
   const count = S.ready ? plural(n, 'vacancy', 'vacancies') : 'Loading…';
   return `
   <div class="toolbar">
-    <button class="filter-btn" data-act="open-filters" aria-haspopup="dialog">
-      Filters ${chips.length ? `<span class="badge">${chips.length}</span>` : ''}
-    </button>
+    <button class="link-btn" data-act="open-filters" aria-haspopup="dialog">Filters${chips.length ? `<sup>${chips.length}</sup>` : ''}</button>
     <span class="count" aria-live="polite">${count}</span>
   </div>
   ${chips.length ? `
-    <div class="active-row" role="list" aria-label="Active filters">
-      ${chips.map(c => `<button class="x-chip" role="listitem" data-act="remove-filter" data-k="${c.k}" aria-label="Remove ${esc(c.label)} filter">${esc(c.label)} <span aria-hidden="true">×</span></button>`).join('')}
-      <button class="linkbtn small" data-act="clear">Clear all</button>
+    <div class="active-row" aria-label="Active filters">
+      ${chips.map(c => `<button class="token" data-act="remove-filter" data-k="${c.k}" aria-label="Remove ${esc(c.label)}">${esc(c.label)}<span aria-hidden="true">×</span></button>`).join('')}
+      <button class="link-btn sm" data-act="clear">Clear all</button>
     </div>` : ''}`;
 }
 
@@ -206,69 +205,108 @@ function resultsHTML() {
   return `<div class="list">${list.map(jobRow).join('')}</div>`;
 }
 
-function browseHTML() {
+function seekHTML() {
+  const applied = S.tab === 'applied';
   return `
   <header class="top">
     <div class="topbar">
-      <span class="brand"><img src="logo.svg" alt="" width="28" height="28">MyJoli</span>
+      <span class="brand"><img src="logo.svg" alt="" width="26" height="26">MyJoli</span>
       ${accountChip()}
     </div>
-    <h1>Jobs</h1>
-    <p class="sub">Part-time and full-time work at local shops in Kerala.</p>
-    <label class="search">
-      <span class="icon" aria-hidden="true">⌕</span>
-      <input id="q" type="search" placeholder="Search shop, work or town" value="${esc(S.filter.q)}" aria-label="Search vacancies">
-    </label>
+    ${modeSwitchHTML()}
   </header>
-  <div class="bar" id="bar">${barHTML()}</div>
-  ${S.installEvt ? '<button class="install" data-act="install">Install MyJoli on your phone</button>' : ''}
-  <div id="results">${resultsHTML()}</div>`;
+  ${applied ? `
+    <p class="eyebrow">For job seekers</p>
+    <h1>Applied</h1>
+    <p class="sub">Shops you have contacted. Tap a vacancy to reach them again.</p>
+    ${appliedHTML()}`
+  : `
+    <p class="eyebrow">For job seekers</p>
+    <h1>Find work</h1>
+    <p class="sub">Part-time and full-time work at local shops across Kerala.</p>
+    <label class="search">
+      <input id="q" type="search" placeholder="Search by shop, work or town" value="${esc(S.filter.q)}" aria-label="Search vacancies">
+    </label>
+    <div class="bar" id="bar">${barHTML()}</div>
+    ${S.installEvt ? '<button class="install" data-act="install">Install MyJoli on your phone</button>' : ''}
+    <div id="results">${resultsHTML()}</div>`}`;
 }
 
-function shopHTML() {
+function appliedHTML() {
+  const list = S.jobs.filter(j => S.applied.has(j.id));
+  if (!list.length) {
+    return `<div class="empty"><b>No applications yet</b>Vacancies you contact will appear here.</div>`;
+  }
+  return `<div class="list">${list.map(jobRow).join('')}</div>`;
+}
+
+function hireHTML() {
+  const pricing = S.tab === 'pricing';
+  return `
+  <header class="top">
+    <div class="topbar">
+      <span class="brand"><img src="logo.svg" alt="" width="26" height="26">MyJoli</span>
+      ${accountChip()}
+    </div>
+    ${modeSwitchHTML()}
+  </header>
+  <p class="eyebrow">For shops and employers</p>
+  <h1>${pricing ? 'Pricing' : 'My vacancy'}</h1>
+  ${pricing ? pricingHTML() : shopBody()}`;
+}
+
+function shopBody() {
   if (!S.user) {
-    return `<header class="top"><h1>My shop</h1></header>
-      <div class="list"><div class="empty"><b>Sign in to manage a vacancy</b>Shop owners sign in with a mobile number.<br><br><button class="btn sm" data-act="signin">Sign in</button></div></div>`;
+    return `<p class="sub">Sign in with your mobile number to post a vacancy. Workers never see your number until they sign in.</p>
+      <div class="empty"><button class="btn sm" data-act="signin">Sign in with mobile</button></div>`;
   }
   if (!S.mine.length) {
-    return `<header class="top"><h1>My shop</h1><p class="sub">Post a vacancy and workers in your town can apply.</p></header>
-      <div class="list"><div class="empty"><b>No vacancy yet</b>Your first 30 days are free, then Rs 49 a month.<br><br><button class="btn sm" data-act="post">Post a vacancy</button></div></div>`;
+    return `<p class="sub">Post one vacancy and workers in your town can apply. Your first 30 days are free.</p>
+      <div class="empty"><b>No vacancy yet</b><button class="btn sm" data-act="post">Post a vacancy</button></div>`;
   }
   const j = S.mine.slice().sort((a, b) => (b.expiresAt?.toMillis?.() ?? 0) - (a.expiresAt?.toMillis?.() ?? 0))[0];
   const active = msLeft(j) > 0;
   const d = daysLeft(j);
-  const deg = Math.round(Math.min(1, d / 30) * 360);
+  const pct = Math.round(Math.min(1, d / 30) * 100);
   return `
-  <header class="top"><h1>My shop</h1></header>
-  <div class="notice">
-    <div class="ring" style="--p:${deg}deg" aria-hidden="true"><b>${d}</b></div>
-    <div>
-      <b>${active ? `Live · ${d} days left` : 'Expired · hidden from workers'}</b>
-      <div class="sub small">Then Rs 49 a month. Renew any time.</div>
-    </div>
+  <div class="status">
+    <div class="track" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    <p><b>${active ? 'Live' : 'Expired'}</b> · ${active ? `${d} days left` : 'hidden from workers'}. Then Rs 49 a month.</p>
   </div>
-  <div class="sec">Your vacancy</div>
-  <div class="list">${jobRow(j)}</div>
   <div class="facts">
     <div><b>${j.views || 0}</b><span>views</span></div>
     <div><b>${j.applies || 0}</b><span>applications</span></div>
     <div><b>${d}</b><span>days left</span></div>
   </div>
+  <div class="sec">Your vacancy</div>
+  <div class="list">${jobRow(j)}</div>
   <div class="sec">Manage</div>
   <div class="list">
-    <button class="job action" data-act="renew" data-id="${esc(j.id)}"><span class="meta blue">${active ? 'Pay early' : 'Renew listing'}</span></button>
-    <button class="job action" data-act="remove" data-id="${esc(j.id)}"><span class="meta red">Remove vacancy</span></button>
+    <button class="job action" data-act="renew" data-id="${esc(j.id)}"><span class="blue">${active ? 'Pay early' : 'Renew listing'}</span></button>
+    <button class="job action" data-act="remove" data-id="${esc(j.id)}"><span class="red">Remove vacancy</span></button>
   </div>`;
 }
 
+function pricingHTML() {
+  return `
+  <div class="pricing group">
+    <div class="field"><span>Posting a vacancy</span><span>Free for 30 days</span></div>
+    <div class="field"><span>After 30 days</span><span>Rs 49 a month</span></div>
+    <div class="field"><span>Longer plan</span><span>3 months, Rs 129</span></div>
+    <div class="field"><span>Job seekers</span><span>Free, always</span></div>
+  </div>
+  <p class="pricing-note">Your mobile number is shared only with job seekers who sign in. Listings are reviewed when reported.</p>`;
+}
+
 function dockHTML() {
-  const onShop = S.screen === 'shop';
-  return `<nav class="dock" aria-label="Main">
+  const tabs = S.mode === 'hire'
+    ? [['mine', 'My vacancy'], ['pricing', 'Pricing']]
+    : [['find', 'Vacancies'], ['applied', 'Applied']];
+  const label = S.mode === 'hire' ? 'Shop navigation' : 'Job seeker navigation';
+  return `<nav class="dock" aria-label="${label}">
     <div class="seg" role="tablist">
-      <button role="tab" aria-selected="${!onShop}" data-act="tab" data-v="browse">Jobs</button>
-      <button role="tab" aria-selected="${onShop}" data-act="tab" data-v="shop">My shop</button>
+      ${tabs.map(([v, l]) => `<button role="tab" aria-selected="${S.tab === v}" data-act="tab" data-v="${v}">${l}</button>`).join('')}
     </div>
-    <button class="btn sm" data-act="post">+ Post</button>
   </nav>`;
 }
 
@@ -391,16 +429,16 @@ function signinSheet() {
       <div class="center"><button class="linkbtn" data-act="sign-back">Change number</button></div>`;
   }
   if (st.step === 'phone') {
-    return `${sheetHead('Hiring? Sign in with phone')}
-      <p class="sub">Only shop owners can post vacancies. Your number is never shown publicly.</p>
+    return `${sheetHead('Sign in to post')}
+      <p class="sub">For shops only. Your number is never shown publicly.</p>
       <div class="group"><div class="field"><label for="phone">Mobile</label><span><span class="prefix">+91</span><input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number" autocomplete="tel-national" value="${esc(st.phone)}" style="width:150px;text-align:left"></span></div></div>
       <div class="error">${esc(st.err)}</div>
       <button class="btn" data-act="send-code">Send code</button>
-      <div class="center"><button class="linkbtn" data-act="sign-back">Back</button></div>`;
+      <div class="center"><button class="linkbtn" data-act="close">Cancel</button></div>`;
   }
-  return `${sheetHead('Sign in to MyJoli')}
-    <button class="option" data-act="google"><span><b>Looking for work?</b><br><span class="sub small">Continue with Google to apply</span></span><span class="chev">›</span></button>
-    <button class="option" data-act="sign-phone"><span><b>Hiring for your shop?</b><br><span class="sub small">Sign in with your mobile to post</span></span><span class="chev">›</span></button>
+  return `${sheetHead('Sign in to apply')}
+    <p class="sub">Use Google so shops can see who applied. Your number stays private.</p>
+    <button class="btn" data-act="google">Continue with Google</button>
     <div class="error">${esc(st.err)}</div>`;
 }
 
@@ -442,12 +480,12 @@ function tourHTML() {
 
 /* ---------- actions ---------- */
 function openJob(id) {
+  const j = findJob(id);
+  if (!j) return;
+  if (isOwn(j)) return;
   S.modal = { t: 'job', id };
   render();
-  const j = findJob(id);
-  if (j && !(S.user && j.ownerUid === S.user.uid)) {
-    updateDoc(doc(db, 'jobs', id), { views: increment(1) }).catch(() => {});
-  }
+  updateDoc(doc(db, 'jobs', id), { views: increment(1) }).catch(() => {});
 }
 
 function openFilters() {
@@ -489,6 +527,8 @@ function markApplied(id) {
 }
 
 function startPost() {
+  S.mode = 'hire';
+  S.tab = 'mine';
   if (!S.user) {
     S.pendingJob = null;
     S.sign = { step: 'phone', phone: '', err: '' };
@@ -561,7 +601,7 @@ function finishSignIn(msg) {
   const pend = S.pendingJob;
   S.pendingJob = null;
   S.sign = { step: 'choose', phone: '', err: '' };
-  S.modal = pend ? { t: 'job', id: pend } : null;
+  S.modal = pend && S.mode === 'seek' ? { t: 'job', id: pend } : null;
   toast(msg);
 }
 
@@ -633,8 +673,14 @@ document.addEventListener('click', async e => {
   const { act: a, id, v, k } = el.dataset;
 
   switch (a) {
+    case 'mode':
+      S.mode = v;
+      S.tab = v === 'hire' ? 'mine' : 'find';
+      S.modal = null;
+      localStorage.setItem('myjoli_mode', v);
+      return render();
     case 'tab':
-      S.screen = v; return render();
+      S.tab = v; return render();
     case 'open-filters':
       return openFilters();
     case 'draft':
@@ -650,6 +696,7 @@ document.addEventListener('click', async e => {
       return render();
     case 'clear':
       S.filter = { ...DEFAULT_FILTER, q: '' };
+      S.tab = 'find';
       return render();
     case 'open':
       return openJob(id);
@@ -662,18 +709,14 @@ document.addEventListener('click', async e => {
       S.modal = null;
       return render();
     case 'signin':
-      S.sign = { step: 'choose', phone: '', err: '' };
+      S.sign = { step: S.mode === 'hire' ? 'phone' : 'choose', phone: '', err: '' };
       S.modal = { t: 'signin' };
       return render();
     case 'google':
       return googleSignIn();
-    case 'sign-phone':
-      S.sign.step = 'phone'; S.sign.err = '';
-      return paintSheet();
     case 'sign-back':
-      S.sign.step = S.sign.step === 'code' ? 'phone' : 'choose';
-      S.sign.err = '';
-      return paintSheet();
+      if (S.sign.step === 'code') { S.sign.step = 'phone'; S.sign.err = ''; return paintSheet(); }
+      S.modal = null; return render();
     case 'send-code':
       return sendCode();
     case 'verify':
@@ -757,3 +800,10 @@ if ('serviceWorker' in navigator) {
 
 watchJobs();
 render();
+
+function modeSwitchHTML() {
+  return `<div class="mode-switch" role="tablist" aria-label="Choose what you want to do">
+    <button role="tab" aria-selected="${S.mode === 'seek'}" data-act="mode" data-v="seek">Find work</button>
+    <button role="tab" aria-selected="${S.mode === 'hire'}" data-act="mode" data-v="hire">Hire staff</button>
+  </div>`;
+}
