@@ -1,12 +1,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
 import {
-  getAuth, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, signInWithPopup,
-  onAuthStateChanged, signOut
+  getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
-  query, where, onSnapshot, increment, Timestamp, serverTimestamp
+  query, onSnapshot, increment, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -28,7 +27,7 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
 
 export {
-  RecaptchaVerifier, signInWithPhoneNumber, signInWithPopup, onAuthStateChanged, signOut,
+  signInWithPopup, onAuthStateChanged, signOut,
   collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
-  query, where, onSnapshot, increment, Timestamp, serverTimestamp
+  query, onSnapshot, increment, serverTimestamp
 };

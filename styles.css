@@ -256,3 +256,34 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 .install-text span { font-size: 13px; color: var(--mut); }
 .install-card .btn { margin-top: 0; width: auto; min-height: 40px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
 .x-btn { background: none; border: 0; color: var(--mut); font-size: 22px; line-height: 1; padding: 4px 6px; }
+
+/* ===== Free app: chooser, clear side navigation, hiring actions ===== */
+.chooser { padding-top: 56px; }
+.brand.big { font-size: 24px; gap: 12px; margin-bottom: 8px; }
+.brand.big img { width: 44px; height: 44px; border-radius: 14px; }
+.chooser h1 { margin-top: 26px; }
+.choice {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+  margin-top: 14px; padding: 20px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 22px; box-shadow: var(--shadow); transition: transform .15s;
+}
+.choice:active { transform: scale(.99); }
+.choice-title { font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.choice-sub { color: var(--mut); font-size: 14px; }
+.choice.hire { border-color: color-mix(in srgb, #7E22CE 30%, var(--line)); }
+
+.signin-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px; margin-top: 18px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.signin-box b { font-weight: 800; font-size: 17px; }
+.signin-box span { color: var(--mut); font-size: 14px; }
+.signin-box .btn { margin-top: 10px; }
+
+.btn.danger { background: var(--red); box-shadow: 0 12px 24px -14px var(--red); margin-top: 16px; }
+
+.dock .seg button.dock-primary {
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 10px 20px -10px var(--accent);
+}
+.dock .seg button.dock-primary:active { transform: scale(.98); }
+.dock .seg { display: flex; gap: 6px; }

@@ -6,25 +6,22 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Users: one profile per person, created at sign-in with a role.
+    // Users: a record that the account exists. No personal data is stored.
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
-                    && request.resource.data.keys().hasOnly(['role', 'createdAt'])
-                    && request.resource.data.role in ['worker', 'shop'];
+                    && request.resource.data.keys().hasOnly(['createdAt']);
       allow update, delete: if false;
     }
 
-    // Vacancies: public read. Only phone-verified shop owners can create.
+    // Vacancies: public read. Any signed-in Google account can post its own vacancies.
     match /jobs/{jobId} {
       allow read: if true;
 
       allow create: if signedIn()
                     && request.resource.data.ownerUid == request.auth.uid
-                    && request.auth.token.phone_number != null
                     && request.resource.data.views == 0
                     && request.resource.data.applies == 0
-                    && request.resource.data.expiresAt <= request.time + duration.value(31, 'd')
                     && request.resource.data.shop is string
                     && request.resource.data.shop.size() >= 2
                     && request.resource.data.shop.size() <= 80
@@ -32,8 +29,7 @@ service cloud.firestore {
                     && request.resource.data.desc.size() >= 10
                     && request.resource.data.desc.size() <= 1000;
 
-      // Owners can edit details but cannot change expiresAt, ownerUid or the counters.
-      // Anyone (including visitors who are not signed in) can add exactly one view or application.
+      // Owners can edit details. Anyone can add exactly one view or one application.
       allow update: if (signedIn() && request.auth.uid == resource.data.ownerUid
                         && request.resource.data.diff(resource.data).affectedKeys()
                            .hasOnly(['shop', 'town', 'jt', 'hrs', 'pay', 'unit', 'desc']))
