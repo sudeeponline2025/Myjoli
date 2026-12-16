@@ -12,7 +12,7 @@ const HOURS = [
   { k: 'gt8', l: 'Over 8 hrs', f: h => h > 8 }
 ];
 const DEFAULT_FILTER = { town: 'All', jt: 'All', hr: 'All', sort: 'new' };
-const COLORS = ['#2f7d4f', '#1f7a8c', '#c77700', '#e23744', '#8e5cf0', '#0a84ff'];
+const COLORS = ['#6D4AFF', '#A855F7', '#D946EF', '#0EA5E9', '#14B8A6', '#F59E0B'];
 const WA_TEXT = 'Hi, I saw your vacancy on MyJoli and would like to apply.';
 const TOUR = [
   { h: 'Two sides, one app', p: 'Find work to browse and apply. Hire staff to post a vacancy. Switch at the top at any time.' },
@@ -298,14 +298,20 @@ function pricingHTML() {
   <p class="pricing-note">Your mobile number is shared only with job seekers who sign in. Listings are reviewed when reported.</p>`;
 }
 
+const ICON = {
+  find: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  applied: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>',
+  mine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2"/></svg>',
+  pricing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>'
+};
 function dockHTML() {
   const tabs = S.mode === 'hire'
-    ? [['mine', 'My vacancy'], ['pricing', 'Pricing']]
-    : [['find', 'Vacancies'], ['applied', 'Applied']];
+    ? [['mine', 'My vacancy', 'mine'], ['pricing', 'Pricing', 'pricing']]
+    : [['find', 'Vacancies', 'find'], ['applied', 'Applied', 'applied']];
   const label = S.mode === 'hire' ? 'Shop navigation' : 'Job seeker navigation';
   return `<nav class="dock" aria-label="${label}">
     <div class="seg" role="tablist">
-      ${tabs.map(([v, l]) => `<button role="tab" aria-selected="${S.tab === v}" data-act="tab" data-v="${v}">${l}</button>`).join('')}
+      ${tabs.map(([v, l, icon]) => `<button role="tab" aria-selected="${S.tab === v}" data-act="tab" data-v="${v}">${ICON[icon]}<span>${l}</span></button>`).join('')}
     </div>
   </nav>`;
 }
