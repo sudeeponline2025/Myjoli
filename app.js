@@ -52,6 +52,18 @@ const findJob = id => S.jobs.find(j => j.id === id) || S.mine.find(j => j.id ===
 const createdMs = j => j.createdAt?.toMillis?.() ?? Date.now();
 const payNum = j => Number(String(j.pay).replace(/[^\d.]/g, '')) || 0;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installDismissed = () => Date.now() - Number(localStorage.getItem('myjoli_install_dismissed') || 0) < 7 * DAY;
+
+function installCardHTML() {
+  if (isStandalone() || installDismissed()) return '';
+  return `<div class="install-card">
+    <div class="install-text"><b>Install MyJoli</b><span>Open it from your home screen, like an app.</span></div>
+    <button class="btn sm" data-act="install">Install</button>
+    <button class="x-btn" data-act="dismiss-install" aria-label="Dismiss">×</button>
+  </div>`;
+}
 
 function friendly(e) {
   const c = e?.code || '';
@@ -181,6 +193,7 @@ function barHTML() {
   const chips = activeChips();
   const count = S.ready ? plural(n, 'vacancy', 'vacancies') : 'Loading…';
   return `
+  ${installCardHTML()}
   <div class="toolbar">
     <button class="link-btn" data-act="open-filters" aria-haspopup="dialog">Filters${chips.length ? `<sup>${chips.length}</sup>` : ''}</button>
     <span class="count" aria-live="polite">${count}</span>
@@ -228,7 +241,6 @@ function seekHTML() {
       <input id="q" type="search" placeholder="Search by shop, work or town" value="${esc(S.filter.q)}" aria-label="Search vacancies">
     </label>
     <div class="bar" id="bar">${barHTML()}</div>
-    ${S.installEvt ? '<button class="install" data-act="install">Install MyJoli on your phone</button>' : ''}
     <div id="results">${resultsHTML()}</div>`}`;
 }
 
@@ -323,7 +335,7 @@ function sheetHead(title) {
 
 const SHEETS = {
   job: jobSheet, contact: contactSheet, post: postSheet, signin: signinSheet,
-  report: reportSheet, renew: renewSheet, account: accountSheet, filters: filtersSheet
+  report: reportSheet, renew: renewSheet, account: accountSheet, filters: filtersSheet, install: installSheet
 };
 
 function sheetBody() {
@@ -464,9 +476,38 @@ function renewSheet() {
 function accountSheet() {
   const iosHint = /iphone|ipad/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
   return `${sheetHead('Account')}
+    ${isStandalone() ? '' : '<button class="option" data-act="install-help">Install app <span class="mut">Home screen</span></button>'}
     <div class="group"><div class="field"><span>Signed in as</span><span>${esc(S.user?.phoneNumber || S.user?.email || 'Guest')}</span></div></div>
     ${iosHint ? '<p class="sub small">To install: tap Share, then “Add to Home Screen”.</p>' : ''}
     ${S.user ? '<button class="btn ghost" data-act="signout">Sign out</button>' : '<button class="btn" data-act="signin">Sign in</button>'}`;
+}
+
+function installSheet() {
+  const ios = isIOS();
+  const steps = ios
+    ? [['Tap the Share button', 'In Safari, at the bottom of the screen.'],
+       ['Choose “Add to Home Screen”', 'Scroll the list if you do not see it.'],
+       ['Tap Add', 'MyJoli appears on your home screen.']]
+    : [['Open the browser menu', 'Tap the ⋮ menu in Chrome or your browser.'],
+       ['Choose “Install app”', 'Or “Add to Home screen” on older versions.'],
+       ['Tap Install', 'MyJoli opens in its own window.']];
+  return `${sheetHead('Install MyJoli')}
+    <p class="sub">Add MyJoli to your home screen for quick access. It works like an app.</p>
+    <div class="group">${steps.map(([t, d], i) => `<div class="field stack"><b>${i + 1}. ${esc(t)}</b><div class="sub small">${esc(d)}</div></div>`).join('')}</div>
+    ${ios ? '<p class="sub small">On iPhone, installing works from Safari only.</p>' : ''}`;
+}
+
+async function handleInstall() {
+  if (S.installEvt) {
+    const evt = S.installEvt;
+    S.modal = null;
+    S.installEvt = null;
+    evt.prompt();
+    await evt.userChoice.catch(() => {});
+    return render();
+  }
+  S.modal = { t: 'install' };
+  render();
 }
 
 function tourHTML() {
@@ -752,13 +793,11 @@ document.addEventListener('click', async e => {
       S.modal = null;
       return toast('Signed out.');
     case 'install':
-      if (S.installEvt) {
-        S.installEvt.prompt();
-        await S.installEvt.userChoice;
-        S.installEvt = null;
-        render();
-      }
-      return;
+    case 'install-help':
+      return handleInstall();
+    case 'dismiss-install':
+      localStorage.setItem('myjoli_install_dismissed', String(Date.now()));
+      return refresh();
     case 'tour-next':
       S.tourStep++;
       if (S.tourStep >= TOUR.length) return finishTour();
@@ -798,7 +837,7 @@ window.addEventListener('beforeinstallprompt', e => {
   S.installEvt = e;
   refresh();
 });
-window.addEventListener('appinstalled', () => { S.installEvt = null; refresh(); });
+window.addEventListener('appinstalled', () => { S.installEvt = null; S.modal = null; toast('MyJoli is installed. Find it on your home screen.'); });
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

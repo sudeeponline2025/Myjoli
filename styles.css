@@ -245,3 +245,14 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Install card */
+.install-card {
+  display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; margin-bottom: 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.install-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.install-text b { font-weight: 700; font-size: 15px; }
+.install-text span { font-size: 13px; color: var(--mut); }
+.install-card .btn { margin-top: 0; width: auto; min-height: 40px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
+.x-btn { background: none; border: 0; color: var(--mut); font-size: 22px; line-height: 1; padding: 4px 6px; }
