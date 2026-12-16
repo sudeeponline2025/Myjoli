@@ -1,6 +1,6 @@
 import {
   auth, db, googleProvider, signInWithPopup, onAuthStateChanged, signOut,
-  collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, onSnapshot, increment, serverTimestamp
+  collection, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, query, onSnapshot, increment, serverTimestamp
 } from './firebase-config.js';
 
 const DAY = 86400000;
@@ -12,16 +12,16 @@ const HOURS = [
 ];
 const DEFAULT_FILTER = { town: 'All', jt: 'All', hr: 'All', sort: 'new' };
 const COLORS = ['#6D4AFF', '#A855F7', '#D946EF', '#0EA5E9', '#14B8A6', '#F59E0B'];
-const WA_TEXT = 'Hi, I saw your vacancy on MyJoli and would like to apply.';
+const WA_TEXT = 'Hi, I saw your vacancy on MyJoli and would like to know more.';
 const TOUR = [
   { h: 'Browse vacancies', p: 'Search, or use Filters to choose town, job type, hours and sort order.' },
-  { h: 'Apply in one tap', p: 'Sign in with Google once, then contact the shop on WhatsApp or by call.' },
+  { h: 'Contact in one tap', p: 'Sign in with Google once, then reach the shop on WhatsApp or by call.' },
   { h: 'Hiring staff?', p: 'Switch at the top to post a vacancy. Posting is free and stays up until you remove it.' }
 ];
 
 const ICON = {
   find: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
-  applied: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>',
+  account: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   mine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
 };
@@ -35,15 +35,14 @@ const S = {
   filter: { ...DEFAULT_FILTER, q: '' },
   draft: null,
   modal: null,
-  pending: null,
   contact: null,
-  sign: { err: '' },
+  signing: false,
+  signErr: '',
   post: { err: '' },
   toast: '',
   tour: localStorage.getItem('myjoli_tour') !== 'done',
   tourStep: 0,
-  installEvt: null,
-  applied: new Set(JSON.parse(localStorage.getItem('myjoli_applied') || '[]'))
+  installEvt: null
 };
 S.tab = S.mode === 'hire' ? 'mine' : 'find';
 
@@ -66,9 +65,9 @@ const installDismissed = () => Date.now() - Number(localStorage.getItem('myjoli_
 function friendly(e) {
   const c = e?.code || '';
   if (c.includes('network')) return 'Network problem. Check your connection and try again.';
-  if (c.includes('unauthorized-domain')) return 'Sign-in is not enabled on this website yet.';
+  if (c.includes('unauthorized-domain')) return 'Sign-in is not enabled on this website yet. Add this address in Firebase.';
   if (c.includes('permission')) return 'You do not have permission to do that.';
-  if (c.includes('popup-blocked')) return 'Your browser blocked the sign-in window. Allow pop-ups and try again.';
+  if (c.includes('popup-blocked')) return 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.';
   return 'Something went wrong. Please try again.';
 }
 
@@ -136,6 +135,7 @@ function render() {
     (S.toast ? toastHTML() : '');
 }
 
+// Live data updates must not close an open sheet or wipe the search box.
 function refresh() {
   if (S.modal || (S.tour && S.mode)) return;
   if (S.mode === 'seek' && S.tab === 'find' && $('results')) {
@@ -184,7 +184,6 @@ function chooserHTML() {
 }
 
 function jobRow(j) {
-  const applied = S.applied.has(j.id);
   const own = isOwn(j);
   const pt = j.jt === 'Part-time';
   return `
@@ -194,7 +193,7 @@ function jobRow(j) {
       <span class="name">${esc(j.shop)}${own ? '<em>Yours</em>' : ''}</span>
       <span class="desc">${esc(j.desc)}</span>
       <span class="tags">
-        <span class="tag ${pt ? 'pt' : ''}">${esc(j.jt)}</span> · <span class="tag">${esc(j.hrs)} hrs a day</span> · <span class="tag">${esc(j.town)}</span>${applied ? ' · <span class="tag ok">Applied</span>' : ''}
+        <span class="tag ${pt ? 'pt' : ''}">${esc(j.jt)}</span> · <span class="tag">${esc(j.hrs)} hrs a day</span> · <span class="tag">${esc(j.town)}</span>
       </span>
     </span>
     <span class="pay">Rs ${esc(j.pay)}<small>${esc(j.unit)}</small></span>
@@ -203,7 +202,7 @@ function jobRow(j) {
 
 /* ---------- job seeker screens ---------- */
 function seekHTML() {
-  const applied = S.tab === 'applied';
+  if (S.tab === 'account') return accountPageHTML();
   return `
   <header class="top">
     <div class="topbar">
@@ -212,20 +211,36 @@ function seekHTML() {
     </div>
     ${modeSwitchHTML()}
   </header>
-  ${applied ? `
-    <p class="eyebrow">Job seeker</p>
-    <h1>Applied</h1>
-    <p class="sub">Shops you have contacted. Tap a vacancy to reach them again.</p>
-    ${appliedHTML()}`
-  : `
-    <p class="eyebrow">Job seeker · free</p>
-    <h1>Vacancies</h1>
-    <p class="sub">Part-time and full-time work at local shops across Kerala.</p>
-    <label class="search">
-      <input id="q" type="search" placeholder="Search by shop, work or town" value="${esc(S.filter.q)}" aria-label="Search vacancies">
-    </label>
-    <div class="bar" id="bar">${barHTML()}</div>
-    <div id="results">${resultsHTML()}</div>`}`;
+  <p class="eyebrow">Job seeker · free</p>
+  <h1>Vacancies</h1>
+  <p class="sub">Part-time and full-time work at local shops across Kerala.</p>
+  <label class="search">
+    <input id="q" type="search" placeholder="Search by shop, work or town" value="${esc(S.filter.q)}" aria-label="Search vacancies">
+  </label>
+  <div class="bar" id="bar">${barHTML()}</div>
+  <div id="results">${resultsHTML()}</div>`;
+}
+
+function accountPageHTML() {
+  return `
+  <header class="top">
+    <div class="topbar">
+      <span class="brand"><img src="logo.svg" alt="" width="26" height="26">MyJoli</span>
+    </div>
+    ${modeSwitchHTML()}
+  </header>
+  <p class="eyebrow">Account</p>
+  <h1>${S.user ? 'You' : 'Sign in'}</h1>
+  <p class="sub">${S.user ? esc(S.user.email || S.user.displayName || 'Signed in') : 'Sign in with Google to contact shops.'}</p>
+  ${S.user
+    ? '<button class="btn ghost" data-act="signout">Sign out</button>'
+    : '<button class="btn" data-act="google">Continue with Google</button>'}
+  ${errorHTML()}
+  ${isStandalone() ? '' : '<button class="option" data-act="install-help">Install app <span class="mut">Home screen</span></button>'}`;
+}
+
+function errorHTML() {
+  return S.signErr ? `<div class="error" role="alert">${esc(S.signErr)}</div>` : '';
 }
 
 function installCardHTML() {
@@ -263,14 +278,9 @@ function resultsHTML() {
   return `<div class="list">${list.map(jobRow).join('')}</div>`;
 }
 
-function appliedHTML() {
-  const list = S.jobs.filter(j => S.applied.has(j.id));
-  if (!list.length) return `<div class="empty"><b>No applications yet</b>Vacancies you contact will appear here.</div>`;
-  return `<div class="list">${list.map(jobRow).join('')}</div>`;
-}
-
 /* ---------- hiring screens ---------- */
 function hireHTML() {
+  if (S.tab === 'account') return accountPageHTML();
   return `
   <header class="top">
     <div class="topbar">
@@ -290,26 +300,26 @@ function hireBody() {
     return `<div class="signin-box">
       <b>Sign in with Google to post</b>
       <span>Your shop phone number is shown only to job seekers who sign in.</span>
-      <button class="btn" data-act="signin">Continue with Google</button>
+      <button class="btn" data-act="google" data-pending="post">Continue with Google</button>
+      ${errorHTML()}
     </div>`;
   }
   const list = myJobs();
   if (!list.length) {
-    return `<div class="empty"><b>No vacancy yet</b>Post one and workers in your town can apply.<br><br><button class="btn sm" data-act="post">Post a vacancy</button></div>`;
+    return `<div class="empty"><b>No vacancy yet</b>Post one and workers in your town can contact you.<br><br><button class="btn sm" data-act="post">Post a vacancy</button></div>`;
   }
   const views = list.reduce((s, j) => s + (j.views || 0), 0);
-  const apps = list.reduce((s, j) => s + (j.applies || 0), 0);
   return `
   <div class="facts">
     <div><b>${list.length}</b><span>live</span></div>
     <div><b>${views}</b><span>views</span></div>
-    <div><b>${apps}</b><span>applications</span></div>
+    <div><b>Free</b><span>plan</span></div>
   </div>
   <div class="sec">Your listings</div>
   <div class="list">${list.map(jobRow).join('')}</div>`;
 }
 
-/* ---------- bottom navigation (each side has its own) ---------- */
+/* ---------- bottom navigation ---------- */
 function dockHTML() {
   if (S.mode === 'hire') {
     return `<nav class="dock" aria-label="Hiring navigation">
@@ -322,7 +332,7 @@ function dockHTML() {
   return `<nav class="dock" aria-label="Job seeker navigation">
     <div class="seg" role="tablist">
       <button role="tab" aria-selected="${S.tab === 'find'}" data-act="tab" data-v="find">${ICON.find}<span>Vacancies</span></button>
-      <button role="tab" aria-selected="${S.tab === 'applied'}" data-act="tab" data-v="applied">${ICON.applied}<span>Applied</span></button>
+      <button role="tab" aria-selected="${S.tab === 'account'}" data-act="tab" data-v="account">${ICON.account}<span>Account</span></button>
     </div>
   </nav>`;
 }
@@ -334,7 +344,7 @@ function sheetHead(title) {
 
 const SHEETS = {
   job: jobSheet, contact: contactSheet, post: postSheet, signin: signinSheet, manage: manageSheet,
-  report: reportSheet, account: accountSheet, filters: filtersSheet, install: installSheet, 'switch-hire': switchHireSheet
+  report: reportSheet, filters: filtersSheet, install: installSheet, 'switch-hire': switchHireSheet
 };
 
 function sheetBody() {
@@ -392,11 +402,9 @@ function filtersSheet() {
 function jobSheet() {
   const j = findJob(S.modal.id);
   if (!j) return sheetHead('Vacancy unavailable') + '<p class="sub">This vacancy has been removed.</p>';
-  const cta = !S.user
-    ? `<button class="btn" data-act="apply" data-id="${esc(j.id)}">Sign in to apply</button>`
-    : S.applied.has(j.id)
-      ? `<div class="btn" aria-disabled="true">Applied</div>`
-      : `<button class="btn" data-act="apply" data-id="${esc(j.id)}">Contact shop</button>`;
+  const cta = S.user
+    ? `<button class="btn" data-act="contact" data-id="${esc(j.id)}">Contact shop</button>`
+    : `<button class="btn" data-act="google" data-pending="contact" data-id="${esc(j.id)}" ${S.signing ? 'disabled' : ''}>${S.signing ? 'Signing in…' : 'Continue with Google to contact'}</button>`;
   return `${sheetHead(esc(j.shop))}
     <p class="sub">${esc(j.town)} · Rs ${esc(j.pay)} ${esc(j.unit)}</p>
     <div class="group">
@@ -406,6 +414,8 @@ function jobSheet() {
     </div>
     <div class="group"><div class="field stack"><span class="sub small">About the work</span><p class="body">${esc(j.desc)}</p></div></div>
     ${cta}
+    ${S.user ? '' : '<p class="sub small center">Browsing is free. Sign in only when you want the shop’s number.</p>'}
+    ${errorHTML()}
     <button class="linkbtn full" data-act="report" data-id="${esc(j.id)}">Report this listing</button>`;
 }
 
@@ -415,18 +425,15 @@ function contactSheet() {
   const wa = `https://wa.me/91${c.phone}?text=${encodeURIComponent(WA_TEXT)}`;
   return `${sheetHead('Contact ' + esc(job.shop))}
     <p class="sub">Reach out directly, and mention that you saw the vacancy on MyJoli.</p>
-    <a class="btn green" href="${wa}" target="_blank" rel="noopener" data-act="applied" data-id="${esc(c.id)}">WhatsApp</a>
-    <a class="btn ghost" href="tel:+91${c.phone}" data-act="applied" data-id="${esc(c.id)}">Call ${esc(mask(c.phone))}</a>`;
+    <a class="btn green" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>
+    <a class="btn ghost" href="tel:+91${c.phone}">Call ${esc(mask(c.phone))}</a>`;
 }
 
 function signinSheet() {
-  const hire = S.pending?.type === 'post';
-  return `${sheetHead(hire ? 'Sign in to post' : 'Sign in to apply')}
-    <p class="sub">${hire
-      ? 'Google sign-in is quick and free. Your shop phone number is shown only to job seekers who sign in.'
-      : 'Google sign-in is quick and free. Your number stays private from other job seekers.'}</p>
+  return `${sheetHead('Sign in')}
+    <p class="sub">Google sign-in is quick and free. Your number stays private from other visitors.</p>
     <button class="btn" data-act="google">Continue with Google</button>
-    <div class="error">${esc(S.sign.err)}</div>`;
+    ${errorHTML()}`;
 }
 
 function postSheet() {
@@ -453,8 +460,8 @@ function manageSheet() {
     <p class="sub">${esc(j.jt)} · ${esc(j.hrs)} hrs a day · ${esc(j.town)}</p>
     <div class="facts">
       <div><b>${j.views || 0}</b><span>views</span></div>
-      <div><b>${j.applies || 0}</b><span>applications</span></div>
       <div><b>Live</b><span>status</span></div>
+      <div><b>Free</b><span>plan</span></div>
     </div>
     <div class="group"><div class="field stack"><span class="sub small">About the work</span><p class="body">${esc(j.desc)}</p></div></div>
     <button class="btn danger" data-act="remove" data-id="${esc(j.id)}">Remove vacancy</button>`;
@@ -466,19 +473,9 @@ function reportSheet() {
       .map(r => `<button class="option" data-act="report-send" data-v="${esc(r)}">${esc(r)}</button>`).join('');
 }
 
-function accountSheet() {
-  return `${sheetHead('Account')}
-    <div class="group">
-      <div class="field"><span>Signed in as</span><span>${esc(S.user?.email || S.user?.displayName || 'Guest')}</span></div>
-      <div class="field"><span>Mode</span><span>${S.mode === 'hire' ? 'Hiring staff' : 'Find work'}</span></div>
-    </div>
-    ${isStandalone() ? '' : '<button class="option" data-act="install-help">Install app <span class="mut">Home screen</span></button>'}
-    ${S.user ? '<button class="btn ghost" data-act="signout">Sign out</button>' : '<button class="btn" data-act="signin">Sign in with Google</button>'}`;
-}
-
 function switchHireSheet() {
   return `${sheetHead('Switch to hiring?')}
-    <p class="sub">You will see tools for posting vacancies. Your job search and applications are kept.</p>
+    <p class="sub">You will see tools for posting vacancies. Your job search is not affected.</p>
     <button class="btn" data-act="confirm-hire">Switch to hiring</button>
     <button class="btn ghost" data-act="close">Keep looking for work</button>`;
 }
@@ -522,15 +519,10 @@ function setMode(m) {
   render();
 }
 
-function requestHireMode() {
-  if (S.mode === 'hire') return;
-  S.modal = { t: 'switch-hire' };
-  render();
-}
-
 function openJob(id) {
   const j = findJob(id);
   if (!j || isOwn(j)) return;
+  S.signErr = '';
   S.modal = { t: 'job', id };
   render();
   updateDoc(doc(db, 'jobs', id), { views: increment(1) }).catch(() => {});
@@ -554,15 +546,8 @@ function applyFilters() {
   render();
 }
 
-function requireSignIn(pending) {
-  S.pending = pending;
-  S.sign = { err: '' };
-  S.modal = { t: 'signin' };
-  render();
-}
-
-async function applyFlow(id) {
-  if (!S.user) return requireSignIn({ type: 'apply', id });
+// Shows the shop's number. Nothing is recorded: WhatsApp and call are plain links.
+async function openContact(id) {
   try {
     const snap = await getDoc(doc(db, 'contacts', id));
     if (!snap.exists()) return toast('Contact details are not available for this vacancy.');
@@ -574,15 +559,12 @@ async function applyFlow(id) {
   }
 }
 
-function markApplied(id) {
-  S.applied.add(id);
-  localStorage.setItem('myjoli_applied', JSON.stringify([...S.applied]));
-  updateDoc(doc(db, 'jobs', id), { applies: increment(1) }).catch(() => {});
-  refresh();
-}
-
 function startPost() {
-  if (!S.user) return requireSignIn({ type: 'post' });
+  if (!S.user) {
+    S.signErr = '';
+    S.modal = { t: 'signin', pending: 'post' };
+    return render();
+  }
   S.post = { err: '' };
   S.modal = { t: 'post' };
   render();
@@ -606,7 +588,7 @@ async function submitPost() {
     const ref = doc(collection(db, 'jobs'));
     await setDoc(ref, {
       shop, town: v('f_town'), jt: v('f_jt'), hrs: Number(v('f_hrs')), pay, unit: v('f_unit'), desc,
-      ownerUid: S.user.uid, views: 0, applies: 0, createdAt: serverTimestamp()
+      ownerUid: S.user.uid, views: 0, createdAt: serverTimestamp()
     });
     await setDoc(doc(db, 'contacts', ref.id), { ownerUid: S.user.uid, phone });
     S.modal = null;
@@ -619,7 +601,7 @@ async function submitPost() {
 }
 
 async function removeJob(id) {
-  if (!confirm('Remove this vacancy? Applicants will no longer see it.')) return;
+  if (!confirm('Remove this vacancy? It will disappear for everyone.')) return;
   try {
     await deleteDoc(doc(db, 'contacts', id));
     await deleteDoc(doc(db, 'jobs', id));
@@ -642,20 +624,28 @@ async function sendReport(reason) {
   }
 }
 
-async function googleSignIn() {
+/*
+ * One Google sign-in function for every entry point.
+ * It is called straight from the tap, so the browser allows the pop-up.
+ * `pending` says what to open after sign-in: 'contact', 'post', or nothing.
+ */
+async function googleSignIn(pending = null, id = null) {
+  if (S.signing) return;
+  S.signing = true;
+  S.signErr = '';
+  render();
   try {
     const cred = await signInWithPopup(auth, googleProvider);
     await ensureUser(cred.user.uid);
-    const pend = S.pending;
-    S.pending = null;
+    S.signing = false;
+    if (pending === 'contact' && id) return openContact(id);
+    if (pending === 'post') { S.modal = null; return startPost(); }
     S.modal = null;
     toast('Signed in.');
-    if (pend?.type === 'apply') return applyFlow(pend.id);
-    if (pend?.type === 'post') return startPost();
-    render();
   } catch (e) {
-    if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
-    S.sign.err = friendly(e);
+    S.signing = false;
+    if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return render();
+    S.signErr = friendly(e);
     render();
   }
 }
@@ -688,7 +678,7 @@ document.addEventListener('click', async e => {
   }
   const el = e.target.closest('[data-act]');
   if (!el) return;
-  const { act: a, id, v, k } = el.dataset;
+  const { act: a, id, v, k, pending } = el.dataset;
 
   switch (a) {
     case 'choose':
@@ -696,8 +686,8 @@ document.addEventListener('click', async e => {
       S.tour = localStorage.getItem('myjoli_tour') !== 'done';
       return render();
     case 'mode':
-      if (v === 'hire') return requestHireMode();
-      return setMode('seek');
+      if (v === 'hire' && S.mode !== 'hire') { S.modal = { t: 'switch-hire' }; return render(); }
+      return setMode(v);
     case 'confirm-hire':
       return setMode('hire');
     case 'tab':
@@ -725,31 +715,28 @@ document.addEventListener('click', async e => {
       return openJob(id);
     case 'manage':
       return openManage(id);
-    case 'apply':
-      return applyFlow(id);
-    case 'applied':
-      return markApplied(id);
+    case 'contact':
+      return openContact(id);
     case 'close':
       if (S.modal?.t === 'filters') S.draft = null;
       S.modal = null;
       return render();
     case 'signin':
-      return requireSignIn(null);
+      S.signErr = '';
+      S.modal = { t: 'signin' };
+      return render();
     case 'google':
-      return googleSignIn();
+      return googleSignIn(pending || null, id || null);
     case 'submit-post':
       return submitPost();
     case 'report':
-      if (!S.user) return toast('Sign in to report a listing.');
+      if (!S.user) { S.signErr = ''; S.modal = { t: 'signin' }; return render(); }
       S.modal = { t: 'report', id };
       return render();
     case 'report-send':
       return sendReport(v);
     case 'remove':
       return removeJob(id);
-    case 'account':
-      S.modal = { t: 'account' };
-      return render();
     case 'install':
     case 'install-help':
       return handleInstall();

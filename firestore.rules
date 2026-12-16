@@ -21,7 +21,6 @@ service cloud.firestore {
       allow create: if signedIn()
                     && request.resource.data.ownerUid == request.auth.uid
                     && request.resource.data.views == 0
-                    && request.resource.data.applies == 0
                     && request.resource.data.shop is string
                     && request.resource.data.shop.size() >= 2
                     && request.resource.data.shop.size() <= 80
@@ -29,14 +28,12 @@ service cloud.firestore {
                     && request.resource.data.desc.size() >= 10
                     && request.resource.data.desc.size() <= 1000;
 
-      // Owners can edit details. Anyone can add exactly one view or one application.
+      // Owners edit their details. Anyone can add exactly one view.
       allow update: if (signedIn() && request.auth.uid == resource.data.ownerUid
                         && request.resource.data.diff(resource.data).affectedKeys()
                            .hasOnly(['shop', 'town', 'jt', 'hrs', 'pay', 'unit', 'desc']))
                     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
-                        && request.resource.data.views == resource.data.views + 1)
-                    || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applies'])
-                        && request.resource.data.applies == resource.data.applies + 1);
+                        && request.resource.data.views == resource.data.views + 1);
 
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
     }

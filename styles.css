@@ -287,3 +287,6 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 }
 .dock .seg button.dock-primary:active { transform: scale(.98); }
 .dock .seg { display: flex; gap: 6px; }
+.center { text-align: center; }
+
+.error[role="alert"] { margin-top: 10px; }
