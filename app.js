@@ -4,7 +4,26 @@ import {
 } from './firebase-config.js';
 
 const DAY = 86400000;
-const TOWNS = ['Thiruvananthapuram', 'Kollam', 'Alappuzha', 'Kottayam', 'Kochi', 'Thrissur', 'Palakkad', 'Malappuram', 'Kozhikode', 'Kannur'];
+const DISTRICTS = {
+  'Thiruvananthapuram': ['Attingal', 'Chirayinkeezhu', 'Nedumangad', 'Neyyattinkara', 'Thiruvananthapuram'],
+  'Kollam': ['Karunagappally', 'Kollam', 'Kottarakkara', 'Kunnathur', 'Pathanapuram'],
+  'Pathanamthitta': ['Adoor', 'Kozhencherry', 'Mallappally', 'Ranni', 'Thiruvalla'],
+  'Alappuzha': ['Ambalappuzha', 'Chengannur', 'Karthikappally', 'Kuttanad', 'Mavelikkara'],
+  'Kottayam': ['Changanassery', 'Kanjirappally', 'Kottayam', 'Meenachil', 'Vaikom'],
+  'Idukki': ['Devikulam', 'Idukki', 'Peerumade', 'Thodupuzha'],
+  'Ernakulam': ['Aluva', 'Kanayannur', 'Kochi', 'Kothamangalam', 'Kunnathunad', 'Muvattupuzha', 'Paravur'],
+  'Thrissur': ['Chalakudy', 'Chavakkad', 'Kodungallur', 'Mukundapuram', 'Talappilly', 'Thrissur'],
+  'Palakkad': ['Alathur', 'Chittur', 'Mannarkad', 'Ottapalam', 'Palakkad', 'Pattambi'],
+  'Malappuram': ['Ernad', 'Kondotty', 'Nilambur', 'Perinthalmanna', 'Ponnani', 'Tirur', 'Tirurangadi'],
+  'Kozhikode': ['Kozhikode', 'Koyilandy', 'Thamarassery', 'Vadakara'],
+  'Wayanad': ['Mananthavady', 'Sulthan Bathery', 'Vythiri'],
+  'Kannur': ['Iritty', 'Kannur', 'Taliparamba', 'Thalassery'],
+  'Kasaragod': ['Hosdurg', 'Kasaragod', 'Manjeswaram', 'Vellarikundu']
+};
+const TALUK_DISTRICT = Object.fromEntries(Object.entries(DISTRICTS).flatMap(([d, ts]) => ts.map(t => [t, d])));
+// Filter values: 'All', 'D:<district>' (whole district) or 'T:<taluk>' (single taluk)
+const locMatch = (j, f) => f === 'All' || (f.startsWith('D:') ? TALUK_DISTRICT[j.town] === f.slice(2) : j.town === f.slice(2));
+const locLabel = f => f === 'All' ? 'All Kerala' : f.startsWith('D:') ? `${f.slice(2)} district` : f.slice(2);
 const HOURS = [
   { k: 'lt4', l: 'Under 4 hrs', f: h => h < 4 },
   { k: '4to8', l: '4 to 8 hrs', f: h => h >= 4 && h <= 8 },
@@ -75,7 +94,7 @@ function friendly(e) {
 function matchesFilter(j, f) {
   const hr = HOURS.find(h => h.k === f.hr);
   const q = (f.q || '').trim().toLowerCase();
-  return (f.town === 'All' || j.town === f.town)
+  return (locMatch(j, f.town))
     && (f.jt === 'All' || j.jt === f.jt)
     && (!hr || hr.f(Number(j.hrs)))
     && (!q || [j.shop, j.desc, j.town].join(' ').toLowerCase().includes(q));
@@ -89,7 +108,7 @@ function visibleJobs() {
 
 function activeChips() {
   const f = S.filter, out = [];
-  if (f.town !== 'All') out.push({ k: 'town', label: f.town });
+  if (f.town !== 'All') out.push({ k: 'town', label: locLabel(f.town) });
   if (f.jt !== 'All') out.push({ k: 'jt', label: f.jt });
   if (f.hr !== 'All') out.push({ k: 'hr', label: HOURS.find(h => h.k === f.hr).l });
   if (f.sort === 'pay') out.push({ k: 'sort', label: 'Highest pay' });
@@ -374,9 +393,15 @@ function filtersSheet() {
   const d = S.draft;
   const n = countDraft();
   return `${sheetHead('Filters')}
-    <div class="fsec">Town</div>
-    <div class="group" role="radiogroup" aria-label="Town">
-      ${['All', ...TOWNS].map(t => radioRow('town', t, d.town === t, t === 'All' ? 'All towns' : t)).join('')}
+    <div class="fsec">Location</div>
+    <div class="group">
+      <div class="field"><label for="fl">Area</label><select id="fl">
+        <option value="All" ${d.town === 'All' ? 'selected' : ''}>All Kerala</option>
+        ${Object.entries(DISTRICTS).map(([dist, ts]) => `<optgroup label="${esc(dist)}">
+          <option value="D:${esc(dist)}" ${d.town === 'D:' + dist ? 'selected' : ''}>Whole ${esc(dist)} district</option>
+          ${ts.map(t => `<option value="T:${esc(t)}" ${d.town === 'T:' + t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+        </optgroup>`).join('')}
+      </select></div>
     </div>
     <div class="fsec">Job type</div>
     <div class="seg big" role="radiogroup" aria-label="Job type">
@@ -442,7 +467,7 @@ function postSheet() {
     <div class="group">
       <div class="field"><label for="f_shop">Shop name</label><input id="f_shop" autocomplete="organization" placeholder="Your shop"></div>
       <div class="field"><label for="f_phone">Shop phone</label><span><span class="prefix">+91</span><input id="f_phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number" style="width:150px;text-align:left"></span></div>
-      <div class="field"><label for="f_town">Town</label><select id="f_town">${TOWNS.map(t => `<option>${esc(t)}</option>`).join('')}</select></div>
+      <div class="field"><label for="f_town">Taluk</label><select id="f_town">${Object.entries(DISTRICTS).map(([dist, ts]) => `<optgroup label="${esc(dist)}">${ts.map(t => `<option>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div class="field"><label for="f_jt">Job type</label><select id="f_jt"><option>Part-time</option><option>Full-time</option></select></div>
       <div class="field"><label for="f_hrs">Hours a day</label><select id="f_hrs">${Array.from({ length: 12 }, (_, i) => `<option ${i + 1 === 8 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
       <div class="field"><label for="f_pay">Pay (Rs)</label><input id="f_pay" inputmode="numeric" placeholder="500"></div>
@@ -763,6 +788,12 @@ document.addEventListener('input', e => {
     $('bar').innerHTML = barHTML();
     $('results').innerHTML = resultsHTML();
   }
+});
+
+document.addEventListener('change', e => {
+  if (e.target.id !== 'fl' || !S.draft) return;
+  S.draft.town = e.target.value;
+  paintSheet();
 });
 
 document.addEventListener('keydown', e => {
