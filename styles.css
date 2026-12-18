@@ -290,3 +290,16 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 .center { text-align: center; }
 
 .error[role="alert"] { margin-top: 10px; }
+
+/* ===== Static SEO landing pages (district and taluk) ===== */
+.seo { padding: 40px 0 32px; }
+.seo h1 { font-size: 30px; }
+.seo h2 { font-size: 20px; margin-top: 26px; }
+.seo p { color: var(--ink); font-size: 16px; line-height: 1.65; }
+.seo ul { padding-left: 20px; line-height: 2; }
+.seo a { color: var(--accent); font-weight: 600; }
+.seo .crumbs { font-size: 13px; color: var(--mut); margin-bottom: 14px; }
+.seo .crumbs a { color: var(--mut); font-weight: 500; }
+.seo .cta { display: block; text-align: center; margin: 26px 0 8px; padding: 16px; border-radius: 16px; background: var(--accent); color: var(--accent-ink) !important; text-decoration: none; }
+.seo .faq b { display: block; margin-top: 16px; font-size: 16px; }
+.seo-page .seo { max-width: 440px; margin: 0 auto; }
