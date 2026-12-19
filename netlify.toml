@@ -1,6 +1,13 @@
 [build]
   publish = "."
 
+# One canonical address: send www to the main domain (permanent redirect).
+[[redirects]]
+  from = "https://www.myjoli.in/*"
+  to = "https://myjoli.in/:splat"
+  status = 301
+  force = true
+
 [[headers]]
   for = "/sw.js"
   [headers.values]
