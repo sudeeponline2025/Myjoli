@@ -9,7 +9,7 @@ Part-time and daily jobs at local shops across Kerala. Free for job seekers and 
 
 ## Files (all at the root)
 - index.html, app.js, styles.css, firebase-config.js, sw.js, manifest.webmanifest
-- logo.svg, icon-192.png, icon-512.png
+- logo.svg, icon-192.png, icon-512.png, favicon.ico, favicon-48.png, favicon-96.png, favicon-192.png, favicon-512.png
 - robots.txt, sitemap.xml
 - jobs-district-*.html and jobs-in-*.html: static SEO landing pages for each district and taluk
 - generate_seo_pages.py: rebuilds the landing pages and sitemap

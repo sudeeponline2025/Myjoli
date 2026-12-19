@@ -79,7 +79,10 @@ def page(title, desc, filename, h1, paragraphs, crumbs, faqs, related_links):
   <meta property="og:locale" content="en_IN">
   <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
+  <link rel="apple-touch-icon" href="/favicon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
