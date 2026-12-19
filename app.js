@@ -79,6 +79,12 @@ const findJob = id => S.jobs.find(j => j.id === id);
 const myJobs = () => S.jobs.filter(isOwn).sort((a, b) => createdMs(b) - createdMs(a));
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Messenger|Line\/|Twitter|Snapchat|MicroMessenger/i.test(navigator.userAgent);
+const isAndroid = () => /android/i.test(navigator.userAgent);
+// Android: an intent link asks the system to open this page in Chrome. iOS cannot be opened from code.
+const browserHref = () => isAndroid()
+  ? `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end`
+  : location.href;
 const installDismissed = () => Date.now() - Number(localStorage.getItem('myjoli_install_dismissed') || 0) < 7 * DAY;
 
 function friendly(e) {
@@ -141,11 +147,12 @@ async function ensureUser(uid) {
 /* ---------- rendering ---------- */
 function render() {
   document.body.dataset.mode = S.mode || 'seek';
+  const banner = inAppBrowser() ? inAppBannerHTML() : '';
   if (!S.mode) {
-    $('app').innerHTML = chooserHTML() + (S.toast ? toastHTML() : '');
+    $('app').innerHTML = banner + chooserHTML() + (S.toast ? toastHTML() : '');
     return;
   }
-  const page = S.mode === 'hire' ? hireHTML() : seekHTML();
+  const page = banner + (S.mode === 'hire' ? hireHTML() : seekHTML());
   $('app').innerHTML =
     page +
     dockHTML() +
@@ -255,7 +262,7 @@ function accountPageHTML() {
     ? '<button class="btn ghost" data-act="signout">Sign out</button>'
     : '<button class="btn" data-act="google">Continue with Google</button>'}
   ${errorHTML()}
-  ${isStandalone() ? '' : '<button class="option" data-act="install-help">Install app <span class="mut">Home screen</span></button>'}`;
+  ${isStandalone() || inAppBrowser() ? '' : '<button class="option" data-act="install-help">Install app <span class="mut">Home screen</span></button>'}`;
 }
 
 function errorHTML() {
@@ -263,7 +270,7 @@ function errorHTML() {
 }
 
 function installCardHTML() {
-  if (isStandalone() || installDismissed()) return '';
+  if (isStandalone() || installDismissed() || inAppBrowser()) return '';
   return `<div class="install-card">
     <div class="install-text"><b>Install MyJoli</b><span>Open it from your home screen, like an app.</span></div>
     <button class="btn sm" data-act="install">Install</button>
@@ -363,7 +370,7 @@ function sheetHead(title) {
 
 const SHEETS = {
   job: jobSheet, contact: contactSheet, post: postSheet, signin: signinSheet, manage: manageSheet,
-  report: reportSheet, filters: filtersSheet, install: installSheet, 'switch-hire': switchHireSheet
+  report: reportSheet, filters: filtersSheet, install: installSheet, 'switch-hire': switchHireSheet, openbrowser: openBrowserSheet
 };
 
 function sheetBody() {
@@ -520,6 +527,26 @@ function installSheet() {
     ${ios ? '<p class="sub small">On iPhone, installing works from Safari only.</p>' : ''}`;
 }
 
+function inAppBannerHTML() {
+  return `<div class="inapp" role="note">
+    <div class="inapp-text"><b>Sign-in needs your browser</b>
+      <span>${isAndroid() ? 'Tap Open to continue in Chrome.' : 'Tap ··· at the top, then “Open in Safari”.'}</span></div>
+    ${isAndroid() ? `<a class="btn sm" href="${esc(browserHref())}">Open</a>` : ''}
+  </div>`;
+}
+
+function openBrowserSheet() {
+  return `${sheetHead('Open in your browser')}
+    <p class="sub">Google does not allow sign-in inside Instagram or Facebook. Open MyJoli in Chrome or Safari, then sign in. Browsing works here too.</p>
+    ${isAndroid()
+      ? `<a class="btn" href="${esc(browserHref())}">Open in Chrome</a>`
+      : `<div class="group">
+          <div class="field stack"><b>1. Tap the ··· at the top right</b></div>
+          <div class="field stack"><b>2. Choose “Open in Safari”</b><div class="sub small">Then sign in there.</div></div>
+        </div>`}
+    <button class="btn ghost" data-act="copy-link">Copy link instead</button>`;
+}
+
 function tourHTML() {
   const s = TOUR[S.tourStep];
   const last = S.tourStep === TOUR.length - 1;
@@ -655,6 +682,7 @@ async function sendReport(reason) {
  * `pending` says what to open after sign-in: 'contact', 'post', or nothing.
  */
 async function googleSignIn(pending = null, id = null) {
+  if (inAppBrowser()) { S.modal = { t: 'openbrowser' }; return render(); }
   if (S.signing) return;
   S.signing = true;
   S.signErr = '';
@@ -776,6 +804,13 @@ document.addEventListener('click', async e => {
       S.tourStep++;
       if (S.tourStep >= TOUR.length) return finishTour();
       return render();
+    case 'copy-link':
+      try {
+        await navigator.clipboard.writeText(location.href);
+        return toast('Link copied. Paste it in your browser.');
+      } catch {
+        return toast('Copy the address from your browser bar.');
+      }
     case 'tour-skip':
       return finishTour();
   }

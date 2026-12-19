@@ -303,3 +303,13 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 .seo .cta { display: block; text-align: center; margin: 26px 0 8px; padding: 16px; border-radius: 16px; background: var(--accent); color: var(--accent-ink) !important; text-decoration: none; }
 .seo .faq b { display: block; margin-top: 16px; font-size: 16px; }
 .seo-page .seo { max-width: 440px; margin: 0 auto; }
+
+/* In-app browser notice (Instagram, Facebook, Messenger) */
+.inapp {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 10px 0 0;
+  background: var(--accent-soft); border-radius: 16px;
+}
+.inapp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.inapp-text b { font-size: 14px; font-weight: 700; color: var(--accent); }
+.inapp-text span { font-size: 13px; color: var(--ink); }
+.inapp .btn { margin-top: 0; width: auto; }
