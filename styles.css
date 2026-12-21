@@ -350,3 +350,15 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 .filter-actions { display: flex; gap: 10px; margin-top: 16px; }
 .filter-actions .btn { margin-top: 0; }
 .filter-actions .btn.ghost { width: auto; padding: 0 22px; }
+
+/* Switch-to-hiring message, shown in place instead of a sheet */
+.notice-card {
+  background: var(--card); border: 1px solid var(--accent); border-radius: var(--r);
+  box-shadow: var(--shadow); padding: 16px; margin-top: 14px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.notice-card b { font-size: 16px; font-weight: 800; }
+.notice-card span { font-size: 14px; color: var(--mut); }
+.notice-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.notice-actions .btn { width: auto; margin-top: 0; min-height: 42px; flex: 1; }
+.notice-actions .btn.ghost { flex: 1; }

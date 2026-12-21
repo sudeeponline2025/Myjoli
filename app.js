@@ -44,6 +44,7 @@ const S = {
   signErr: '',
   expanded: null,
   filtersOpen: false,
+  switchPrompt: false,
   viewed: new Set(),
   post: { err: '' },
   toast: '',
@@ -269,6 +270,7 @@ function seekHTML() {
     </div>
     ${modeSwitchHTML()}
   </header>
+  ${S.switchPrompt ? switchPromptHTML() : ''}
   <p class="eyebrow">Job seeker · free</p>
   <h1>Vacancies</h1>
   <p class="sub">Part-time and full-time work at local shops across Kerala.</p>
@@ -403,7 +405,7 @@ function sheetHead(title) {
 
 const SHEETS = {
   contact: contactSheet, post: postSheet, signin: signinSheet, manage: manageSheet,
-  report: reportSheet, install: installSheet, 'switch-hire': switchHireSheet, openbrowser: openBrowserSheet
+  report: reportSheet, install: installSheet, openbrowser: openBrowserSheet
 };
 
 function sheetBody() {
@@ -563,6 +565,17 @@ function installSheet() {
     <p class="sub">Add MyJoli to your home screen for quick access. It works like an app.</p>
     <div class="group">${steps.map(([t, d], i) => `<div class="field stack"><b>${i + 1}. ${esc(t)}</b><div class="sub small">${esc(d)}</div></div>`).join('')}</div>
     ${ios ? '<p class="sub small">On iPhone, installing works from Safari only.</p>' : ''}`;
+}
+
+function switchPromptHTML() {
+  return `<section class="notice-card" role="region" aria-label="Switch to hiring">
+    <b>Switch to hiring?</b>
+    <span>You will see tools for posting vacancies. Your job search is not affected.</span>
+    <div class="notice-actions">
+      <button class="btn sm" data-act="confirm-hire">Switch to hiring</button>
+      <button class="btn ghost sm" data-act="cancel-switch">Keep looking</button>
+    </div>
+  </section>`;
 }
 
 function inAppBannerHTML() {
@@ -798,10 +811,14 @@ document.addEventListener('click', async e => {
       S.tour = localStorage.getItem('myjoli_tour') !== 'done';
       return render();
     case 'mode':
-      if (v === 'hire' && S.mode !== 'hire') { S.modal = { t: 'switch-hire' }; return render(); }
+      if (v === 'hire' && S.mode !== 'hire') { S.switchPrompt = true; return render(); }
       return setMode(v);
     case 'confirm-hire':
+      S.switchPrompt = false;
       return setMode('hire');
+    case 'cancel-switch':
+      S.switchPrompt = false;
+      return render();
     case 'tab':
       S.tab = v; return render();
     case 'post':
