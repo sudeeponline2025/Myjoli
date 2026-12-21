@@ -87,8 +87,8 @@ function matchesFilter(j, f) {
   const q = (f.q || '').trim().toLowerCase();
   return (locMatch(j, f.town))
     && (f.jt === 'All' || j.jt === f.jt)
-    && (!hr || hr.f(Number(j.hrs)))
-    && (!q || [j.shop, j.desc, j.town].join(' ').toLowerCase().includes(q));
+    && (!hr || (j.hrs && hr.f(Number(j.hrs))))
+    && (!q || [j.title, j.shop, j.desc, j.town].join(' ').toLowerCase().includes(q));
 }
 
 function visibleJobs() {
@@ -197,17 +197,18 @@ function chooserHTML() {
 function jobRow(j) {
   const own = isOwn(j);
   const pt = j.jt === 'Part-time';
+  const name = j.title || j.shop || 'Vacancy';
+  const pay = j.pay ? `Rs ${esc(j.pay)}<small>${esc(j.unit || '')}</small>` : `<small>Pay not stated</small>`;
   return `
-  <button class="job" data-act="${own ? 'manage' : 'open'}" data-id="${esc(j.id)}" aria-label="${esc(j.shop)}, ${esc(j.jt)}, Rs ${esc(j.pay)} ${esc(j.unit)}, ${esc(j.town)}" style="--c:${colorFor(j.shop)}">
-    <span class="mono" aria-hidden="true">${esc(initials(j.shop))}</span>
+  <button class="job" data-act="${own ? 'manage' : 'open'}" data-id="${esc(j.id)}" aria-label="${esc(name)}, ${esc(j.town)}" style="--c:${colorFor(name)}">
+    <span class="mono" aria-hidden="true">${esc(initials(name))}</span>
     <span class="meta">
-      <span class="name">${esc(j.shop)}${own ? '<em>Yours</em>' : ''}</span>
+      <span class="name">${esc(name)}${own ? '<em>Yours</em>' : ''}</span>
+      ${j.title && j.shop ? `<span class="desc">${esc(j.shop)}</span>` : ''}
       <span class="desc">${esc(j.desc)}</span>
-      <span class="tags">
-        <span class="tag ${pt ? 'pt' : ''}">${esc(j.jt)}</span> · <span class="tag">${esc(j.hrs)} hrs a day</span> · <span class="tag">${esc(j.town)}</span>
-      </span>
+      <span class="tags">${j.jt ? `<span class="tag ${pt ? 'pt' : ''}">${esc(j.jt)}</span> · ` : ''}${j.hrs ? `<span class="tag">${esc(j.hrs)} hrs a day</span> · ` : ''}<span class="tag">${esc(j.town)}</span></span>
     </span>
-    <span class="pay">Rs ${esc(j.pay)}<small>${esc(j.unit)}</small></span>
+    <span class="pay">${pay}</span>
   </button>`;
 }
 
@@ -422,13 +423,15 @@ function jobSheet() {
   const cta = S.user
     ? `<button class="btn" data-act="contact" data-id="${esc(j.id)}">Contact shop</button>`
     : `<button class="btn" data-act="google" data-pending="contact" data-id="${esc(j.id)}" ${S.signing ? 'disabled' : ''}>${S.signing ? 'Signing in…' : 'Continue with Google to contact'}</button>`;
-  return `${sheetHead(esc(j.shop))}
-    <p class="sub">${esc(j.town)} · Rs ${esc(j.pay)} ${esc(j.unit)}</p>
-    <div class="group">
-      <div class="field"><span>Job type</span><span>${esc(j.jt)}</span></div>
-      <div class="field"><span>Hours</span><span>${esc(j.hrs)} a day</span></div>
-      <div class="field"><span>Pay</span><span>Rs ${esc(j.pay)} ${esc(j.unit)}</span></div>
-    </div>
+  const rows = [
+    j.jt && ['Job type', esc(j.jt)],
+    j.hrs && ['Hours', `${esc(j.hrs)} a day`],
+    ['Pay', j.pay ? `Rs ${esc(j.pay)} ${esc(j.unit || '')}` : 'Not stated'],
+    ['Town', esc(j.town)]
+  ].filter(Boolean);
+  return `${sheetHead(esc(j.title || j.shop || 'Vacancy'))}
+    ${j.shop ? `<p class="sub">${esc(j.shop)}</p>` : ''}
+    <div class="group">${rows.map(([l, v]) => `<div class="field"><span>${l}</span><span>${v}</span></div>`).join('')}</div>
     <div class="group"><div class="field stack"><span class="sub small">About the work</span><p class="body">${esc(j.desc)}</p></div></div>
     ${cta}
     ${S.user ? '' : '<p class="sub small center">Browsing is free. Sign in only when you want the shop’s number.</p>'}
@@ -454,16 +457,18 @@ function signinSheet() {
 }
 
 function postSheet() {
+  const hrsOptions = Array.from({ length: 12 }, (_, i) => `<option>${i + 1}</option>`).join('');
   return `${sheetHead('New vacancy')}
-    <p class="sub">Free. Stays up until you remove it.</p>
+    <p class="sub">Free. Stays up until you remove it. Only the job title, phone, taluk and description are required.</p>
     <div class="group">
-      <div class="field"><label for="f_shop">Shop name</label><input id="f_shop" autocomplete="organization" placeholder="Your shop"></div>
-      <div class="field"><label for="f_phone">Shop phone</label><span><span class="prefix">+91</span><input id="f_phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number" style="width:150px;text-align:left"></span></div>
+      <div class="field"><label for="f_title">Job title</label><input id="f_title" placeholder="e.g. Shop helper"></div>
+      <div class="field"><label for="f_shop">Shop name <span class="mut">(optional)</span></label><input id="f_shop" autocomplete="organization" placeholder="Optional"></div>
+      <div class="field"><label for="f_phone">Phone</label><span><span class="prefix">+91</span><input id="f_phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number" style="width:150px;text-align:left"></span></div>
       <div class="field"><label for="f_town">Taluk</label><select id="f_town">${Object.entries(DISTRICTS).map(([dist, ts]) => `<optgroup label="${esc(dist)}">${ts.map(t => `<option>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
-      <div class="field"><label for="f_jt">Job type</label><select id="f_jt"><option>Part-time</option><option>Full-time</option></select></div>
-      <div class="field"><label for="f_hrs">Hours a day</label><select id="f_hrs">${Array.from({ length: 12 }, (_, i) => `<option ${i + 1 === 8 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
-      <div class="field"><label for="f_pay">Pay (Rs)</label><input id="f_pay" inputmode="numeric" placeholder="500"></div>
-      <div class="field"><label for="f_unit">Paid</label><select id="f_unit"><option>per day</option><option>per hour</option><option>per month</option></select></div>
+      <div class="field"><label for="f_jt">Job type <span class="mut">(optional)</span></label><select id="f_jt"><option value="">Not stated</option><option>Part-time</option><option>Full-time</option></select></div>
+      <div class="field"><label for="f_hrs">Hours a day <span class="mut">(optional)</span></label><select id="f_hrs"><option value="">Not stated</option>${hrsOptions}</select></div>
+      <div class="field"><label for="f_pay">Pay (Rs) <span class="mut">(optional)</span></label><input id="f_pay" inputmode="numeric" placeholder="Optional"></div>
+      <div class="field"><label for="f_unit">Paid <span class="mut">(optional)</span></label><select id="f_unit"><option value="">Not stated</option><option>per day</option><option>per hour</option><option>per month</option></select></div>
     </div>
     <div class="group"><div class="field stack"><label for="f_desc" class="sub small">About the work</label><textarea id="f_desc" rows="3" placeholder="What will the worker do?"></textarea></div></div>
     <div class="error" id="post-err">${esc(S.post.err)}</div>
@@ -473,8 +478,8 @@ function postSheet() {
 function manageSheet() {
   const j = findJob(S.modal.id);
   if (!j || !isOwn(j)) return sheetHead('Vacancy unavailable') + '<p class="sub">This vacancy has been removed.</p>';
-  return `${sheetHead(esc(j.shop))}
-    <p class="sub">${esc(j.jt)} · ${esc(j.hrs)} hrs a day · ${esc(j.town)}</p>
+  return `${sheetHead(esc(j.title || j.shop || 'Vacancy'))}
+    <p class="sub">${esc(j.town)}${j.jt ? ' · ' + esc(j.jt) : ''}</p>
     <div class="facts">
       <div><b>${j.views || 0}</b><span>views</span></div>
       <div><b>Live</b><span>status</span></div>
@@ -609,14 +614,15 @@ function startPost() {
 
 async function submitPost() {
   const v = id => ($(id)?.value ?? '').trim();
+  const title = v('f_title');
   const shop = v('f_shop');
   const phone = v('f_phone');
   const desc = v('f_desc');
   const pay = v('f_pay').replace(/^rs\.?\s*/i, '');
   let err = '';
-  if (!shop) err = 'Add your shop name.';
-  else if (!/^[6-9]\d{9}$/.test(phone)) err = 'Enter a valid 10-digit shop phone number.';
-  else if (!/^\d+$/.test(pay)) err = 'Enter the pay as a number, for example 500.';
+  if (title.length < 3) err = 'Add a job title, for example Shop helper.';
+  else if (!/^[6-9]\d{9}$/.test(phone)) err = 'Enter a valid 10-digit phone number.';
+  else if (pay && !/^\d+$/.test(pay)) err = 'Pay must be a number, or leave it empty.';
   else if (desc.length < 10) err = 'Describe the work in at least 10 characters.';
   if (err) { $('post-err').textContent = err; return; }
 
@@ -624,7 +630,9 @@ async function submitPost() {
   try {
     const ref = doc(collection(db, 'jobs'));
     await setDoc(ref, {
-      shop, town: v('f_town'), jt: v('f_jt'), hrs: Number(v('f_hrs')), pay, unit: v('f_unit'), desc,
+      title, shop, town: v('f_town'), jt: v('f_jt'),
+      hrs: v('f_hrs') ? Number(v('f_hrs')) : null,
+      pay, unit: v('f_unit'), desc,
       ownerUid: S.user.uid, views: 0, createdAt: serverTimestamp()
     });
     await setDoc(doc(db, 'contacts', ref.id), { ownerUid: S.user.uid, phone });

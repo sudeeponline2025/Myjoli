@@ -26,6 +26,7 @@ service cloud.firestore {
     }
 
     // Vacancies: public read. Any signed-in Google account can post its own vacancies.
+    // Only the job title is required. Shop name, hours, pay and pay period are optional.
     // Admins can also remove any vacancy.
     match /jobs/{jobId} {
       allow read: if true;
@@ -33,9 +34,10 @@ service cloud.firestore {
       allow create: if signedIn()
                     && request.resource.data.ownerUid == request.auth.uid
                     && request.resource.data.views == 0
-                    && request.resource.data.shop is string
-                    && request.resource.data.shop.size() >= 2
-                    && request.resource.data.shop.size() <= 80
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() >= 3
+                    && request.resource.data.title.size() <= 80
+                    && (!('shop' in request.resource.data) || (request.resource.data.shop is string && request.resource.data.shop.size() <= 80))
                     && request.resource.data.desc is string
                     && request.resource.data.desc.size() >= 10
                     && request.resource.data.desc.size() <= 1000;
@@ -43,7 +45,7 @@ service cloud.firestore {
       // Owners edit their details. Anyone can add exactly one view.
       allow update: if (signedIn() && request.auth.uid == resource.data.ownerUid
                         && request.resource.data.diff(resource.data).affectedKeys()
-                           .hasOnly(['shop', 'town', 'jt', 'hrs', 'pay', 'unit', 'desc']))
+                           .hasOnly(['title', 'shop', 'town', 'jt', 'hrs', 'pay', 'unit', 'desc']))
                     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
                         && request.resource.data.views == resource.data.views + 1);
 

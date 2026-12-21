@@ -14,10 +14,8 @@ let jobs = [];
 let stopJobs = null;
 let message = '';
 
-function talukOptions() {
-  return Object.entries(DISTRICTS).map(([dist, ts]) =>
-    `<optgroup label="${esc(dist)}">${ts.map(t => `<option>${esc(t)}</option>`).join('')}</optgroup>`).join('');
-}
+const talukOptions = () => Object.entries(DISTRICTS).map(([dist, ts]) =>
+  `<optgroup label="${esc(dist)}">${ts.map(t => `<option>${esc(t)}</option>`).join('')}</optgroup>`).join('');
 
 function signedOut() {
   return `<h1>Admin</h1>
@@ -36,18 +34,20 @@ function notAdmin() {
 }
 
 function dashboard() {
+  const hrsOptions = Array.from({ length: 12 }, (_, i) => `<option>${i + 1}</option>`).join('');
   return `<div class="topbar"><span class="brand"><img src="logo.svg" alt="" width="26" height="26">MyJoli admin</span>
       <button class="link-btn sm" data-act="signout">Sign out</button></div>
     <h1>Post for a shop</h1>
-    <p class="sub">Enter the shop's details exactly as the shop gives them to you.</p>
+    <p class="sub">Only the job title, phone, taluk and description are required. Fill in the rest if the shop gives it to you.</p>
     <div class="group">
-      <div class="field"><label for="a_shop">Shop name</label><input id="a_shop" placeholder="Shop name"></div>
+      <div class="field"><label for="a_title">Job title</label><input id="a_title" placeholder="e.g. Shop helper"></div>
+      <div class="field"><label for="a_shop">Shop name <span class="mut">(optional)</span></label><input id="a_shop" placeholder="Optional"></div>
       <div class="field"><label for="a_phone">Shop phone</label><span><span class="prefix">+91</span><input id="a_phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number" style="width:150px;text-align:left"></span></div>
       <div class="field"><label for="a_town">Taluk</label><select id="a_town">${talukOptions()}</select></div>
-      <div class="field"><label for="a_jt">Job type</label><select id="a_jt"><option>Part-time</option><option>Full-time</option></select></div>
-      <div class="field"><label for="a_hrs">Hours a day</label><select id="a_hrs">${Array.from({ length: 12 }, (_, i) => `<option ${i + 1 === 8 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
-      <div class="field"><label for="a_pay">Pay (Rs)</label><input id="a_pay" inputmode="numeric" placeholder="500"></div>
-      <div class="field"><label for="a_unit">Paid</label><select id="a_unit"><option>per day</option><option>per hour</option><option>per month</option></select></div>
+      <div class="field"><label for="a_jt">Job type <span class="mut">(optional)</span></label><select id="a_jt"><option value="">Not stated</option><option>Part-time</option><option>Full-time</option></select></div>
+      <div class="field"><label for="a_hrs">Hours a day <span class="mut">(optional)</span></label><select id="a_hrs"><option value="">Not stated</option>${hrsOptions}</select></div>
+      <div class="field"><label for="a_pay">Pay (Rs) <span class="mut">(optional)</span></label><input id="a_pay" inputmode="numeric" placeholder="Optional"></div>
+      <div class="field"><label for="a_unit">Paid <span class="mut">(optional)</span></label><select id="a_unit"><option value="">Not stated</option><option>per day</option><option>per hour</option><option>per month</option></select></div>
     </div>
     <div class="group"><div class="field stack"><label for="a_desc" class="sub small">About the work</label><textarea id="a_desc" rows="3" placeholder="What will the worker do?"></textarea></div></div>
     <div class="error" id="a_err"></div>
@@ -60,8 +60,8 @@ function listHTML() {
   if (!jobs.length) return `<div class="empty"><b>No vacancies</b></div>`;
   return `<div class="list">${jobs.map(j => `
     <div class="job" style="cursor:default">
-      <span class="meta"><span class="name">${esc(j.shop)}${j.ownerUid === user?.uid ? '<em>Admin</em>' : ''}</span>
-      <span class="desc">${esc(j.town)} · ${esc(j.jt)} · ${esc(j.hrs)} hrs · Rs ${esc(j.pay)} ${esc(j.unit)}</span></span>
+      <span class="meta"><span class="name">${esc(j.title || j.shop || 'Vacancy')}${j.ownerUid === user?.uid ? '<em>Admin</em>' : ''}</span>
+      <span class="desc">${esc(j.town)}${j.jt ? ' · ' + esc(j.jt) : ''}${j.hrs ? ' · ' + esc(j.hrs) + ' hrs' : ''}${j.pay ? ' · Rs ' + esc(j.pay) + ' ' + esc(j.unit || '') : ''}</span></span>
       <button class="link-btn sm" data-act="remove" data-id="${esc(j.id)}">Remove</button>
     </div>`).join('')}</div>`;
 }
@@ -79,18 +79,20 @@ function render() {
 function watchJobs() {
   stopJobs?.();
   stopJobs = onSnapshot(collection(db, 'jobs'), snap => {
-    jobs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+    jobs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
     if ($('list')) $('list').innerHTML = listHTML();
   });
 }
 
 async function publish() {
   const v = id => ($(id)?.value ?? '').trim();
-  const shop = v('a_shop'), phone = v('a_phone'), desc = v('a_desc'), pay = v('a_pay').replace(/^rs\.?\s*/i, '');
+  const title = v('a_title'), shop = v('a_shop'), phone = v('a_phone'), desc = v('a_desc');
+  const pay = v('a_pay').replace(/^rs\.?\s*/i, '');
   let err = '';
-  if (shop.length < 2) err = 'Add the shop name.';
+  if (title.length < 3) err = 'Add a job title, for example Shop helper.';
   else if (!/^[6-9]\d{9}$/.test(phone)) err = 'Enter a valid 10-digit shop phone number.';
-  else if (!/^\d+$/.test(pay)) err = 'Enter the pay as a number, for example 500.';
+  else if (pay && !/^\d+$/.test(pay)) err = 'Pay must be a number, or leave it empty.';
   else if (desc.length < 10) err = 'Describe the work in at least 10 characters.';
   if (err) { $('a_err').textContent = err; return; }
 
@@ -98,15 +100,16 @@ async function publish() {
   try {
     const ref = doc(collection(db, 'jobs'));
     await setDoc(ref, {
-      shop, town: v('a_town'), jt: v('a_jt'), hrs: Number(v('a_hrs')), pay, unit: v('a_unit'), desc,
+      title, shop, town: v('a_town'), jt: v('a_jt'),
+      hrs: v('a_hrs') ? Number(v('a_hrs')) : null,
+      pay, unit: v('a_unit'), desc,
       ownerUid: user.uid, views: 0, createdAt: serverTimestamp()
     });
     await setDoc(doc(db, 'contacts', ref.id), { ownerUid: user.uid, phone });
-    ['a_shop', 'a_phone', 'a_pay', 'a_desc'].forEach(id => { $(id).value = ''; });
+    ['a_title', 'a_shop', 'a_phone', 'a_pay', 'a_desc'].forEach(id => { $(id).value = ''; });
     $('a_err').textContent = '';
     $('a_btn').disabled = false;
-    message = `Published for ${shop}.`;
-    alert(message);
+    alert(`Published: ${title}`);
   } catch (e) {
     $('a_btn').disabled = false;
     $('a_err').textContent = 'Could not publish. Check the admin rules in Firestore.';
