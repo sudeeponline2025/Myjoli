@@ -199,6 +199,7 @@ function chooserHTML() {
 }
 
 function jobRow(j) {
+  if (S.expanded === j.id && isOwn(j)) return ownCardHTML(j);
   if (S.expanded === j.id && !isOwn(j)) return jobCardHTML(j);
   const own = isOwn(j);
   const pt = j.jt === 'Part-time';
@@ -215,6 +216,32 @@ function jobRow(j) {
     </span>
     <span class="pay">${pay}</span>
   </button>`;
+}
+
+// Your own vacancy, expanded in place with its stats and a Remove button.
+function ownCardHTML(j) {
+  const name = j.title || j.shop || 'Vacancy';
+  return `
+  <article class="job-card" id="job-${esc(j.id)}" style="--c:${colorFor(name)}">
+    <button class="job-head" data-act="manage" data-id="${esc(j.id)}" aria-expanded="true">
+      <span class="mono" aria-hidden="true">${esc(initials(name))}</span>
+      <span class="meta">
+        <span class="name">${esc(name)}<em>Yours</em></span>
+        ${j.shop ? `<span class="desc">${esc(j.shop)}</span>` : ''}
+        <span class="tags">${esc(j.town)}${j.jt ? ' · ' + esc(j.jt) : ''}</span>
+      </span>
+      <span class="pay">${j.pay ? `Rs ${esc(j.pay)}<small>${esc(j.unit || '')}</small>` : '<small>Not stated</small>'}</span>
+    </button>
+    <div class="job-body">
+      <div class="facts">
+        <div><b>${j.views || 0}</b><span>views</span></div>
+        <div><b>Live</b><span>status</span></div>
+        <div><b>Free</b><span>plan</span></div>
+      </div>
+      <div class="group"><div class="field stack"><span class="sub small">About the work</span><p class="body">${esc(j.desc)}</p></div></div>
+      <button class="btn danger" data-act="remove" data-id="${esc(j.id)}">Remove vacancy</button>
+    </div>
+  </article>`;
 }
 
 // The open vacancy, shown as a card in the same place in the list.
@@ -638,8 +665,9 @@ function openJob(id) {
 }
 
 function openManage(id) {
-  S.modal = { t: 'manage', id };
+  S.expanded = S.expanded === id ? null : id;
   render();
+  if (S.expanded) requestAnimationFrame(() => document.getElementById('job-' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 }
 
 function openFilters() {
@@ -730,6 +758,7 @@ async function removeJob(id) {
     await deleteDoc(doc(db, 'contacts', id));
     await deleteDoc(doc(db, 'jobs', id));
     S.modal = null;
+    S.expanded = null;
     toast('Vacancy removed.');
   } catch (e) {
     toast(friendly(e));
