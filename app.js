@@ -433,9 +433,9 @@ function jobSheet() {
     ${j.shop ? `<p class="sub">${esc(j.shop)}</p>` : ''}
     <div class="group">${rows.map(([l, v]) => `<div class="field"><span>${l}</span><span>${v}</span></div>`).join('')}</div>
     <div class="group"><div class="field stack"><span class="sub small">About the work</span><p class="body">${esc(j.desc)}</p></div></div>
-    ${cta}
     ${S.user ? '' : '<p class="sub small center">Browsing is free. Sign in only when you want the shop’s number.</p>'}
     ${errorHTML()}
+    <div class="sheet-footer">${cta}</div>
     <button class="linkbtn full" data-act="report" data-id="${esc(j.id)}">Report this listing</button>`;
 }
 
