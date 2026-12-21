@@ -313,3 +313,8 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 .inapp-text b { font-size: 14px; font-weight: 700; color: var(--accent); }
 .inapp-text span { font-size: 13px; color: var(--ink); }
 .inapp .btn { margin-top: 0; width: auto; }
+
+/* Admin page */
+.admin { padding: 40px 0 0; }
+.admin .uid { font-size: 12px; word-break: break-all; text-align: right; }
+.admin .job em { margin-left: 8px; }

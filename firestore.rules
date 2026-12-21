@@ -6,6 +6,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Admin: true only for accounts whose ID is listed in the admins collection.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Admins list: each account can read only its own entry. Entries are added in the Firebase console.
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // Users: a record that the account exists. No personal data is stored.
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -15,6 +26,7 @@ service cloud.firestore {
     }
 
     // Vacancies: public read. Any signed-in Google account can post its own vacancies.
+    // Admins can also remove any vacancy.
     match /jobs/{jobId} {
       allow read: if true;
 
@@ -35,7 +47,7 @@ service cloud.firestore {
                     || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
                         && request.resource.data.views == resource.data.views + 1);
 
-      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+      allow delete: if signedIn() && (request.auth.uid == resource.data.ownerUid || isAdmin());
     }
 
     // Contact numbers: readable only by signed-in users, so they are hidden from public scrapers.
@@ -46,7 +58,7 @@ service cloud.firestore {
                     && get(/databases/$(database)/documents/jobs/$(jobId)).data.ownerUid == request.auth.uid
                     && request.resource.data.phone.matches('^[6-9][0-9]{9}$');
       allow update: if false;
-      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+      allow delete: if signedIn() && (request.auth.uid == resource.data.ownerUid || isAdmin());
     }
 
     // Reports: signed-in users can create. Nobody reads them from the app.

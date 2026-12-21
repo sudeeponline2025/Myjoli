@@ -2,24 +2,9 @@ import {
   auth, db, googleProvider, signInWithPopup, onAuthStateChanged, signOut,
   collection, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, query, onSnapshot, increment, serverTimestamp
 } from './firebase-config.js';
+import { DISTRICTS } from './locations.js';
 
 const DAY = 86400000;
-const DISTRICTS = {
-  'Thiruvananthapuram': ['Attingal', 'Chirayinkeezhu', 'Nedumangad', 'Neyyattinkara', 'Thiruvananthapuram'],
-  'Kollam': ['Karunagappally', 'Kollam', 'Kottarakkara', 'Kunnathur', 'Pathanapuram'],
-  'Pathanamthitta': ['Adoor', 'Kozhencherry', 'Mallappally', 'Ranni', 'Thiruvalla'],
-  'Alappuzha': ['Ambalappuzha', 'Chengannur', 'Karthikappally', 'Kuttanad', 'Mavelikkara'],
-  'Kottayam': ['Changanassery', 'Kanjirappally', 'Kottayam', 'Meenachil', 'Vaikom'],
-  'Idukki': ['Devikulam', 'Idukki', 'Peerumade', 'Thodupuzha'],
-  'Ernakulam': ['Aluva', 'Kanayannur', 'Kochi', 'Kothamangalam', 'Kunnathunad', 'Muvattupuzha', 'Paravur'],
-  'Thrissur': ['Chalakudy', 'Chavakkad', 'Kodungallur', 'Mukundapuram', 'Talappilly', 'Thrissur'],
-  'Palakkad': ['Alathur', 'Chittur', 'Mannarkad', 'Ottapalam', 'Palakkad', 'Pattambi'],
-  'Malappuram': ['Ernad', 'Kondotty', 'Nilambur', 'Perinthalmanna', 'Ponnani', 'Tirur', 'Tirurangadi'],
-  'Kozhikode': ['Kozhikode', 'Koyilandy', 'Thamarassery', 'Vadakara'],
-  'Wayanad': ['Mananthavady', 'Sulthan Bathery', 'Vythiri'],
-  'Kannur': ['Iritty', 'Kannur', 'Taliparamba', 'Thalassery'],
-  'Kasaragod': ['Hosdurg', 'Kasaragod', 'Manjeswaram', 'Vellarikundu']
-};
 const TALUK_DISTRICT = Object.fromEntries(Object.entries(DISTRICTS).flatMap(([d, ts]) => ts.map(t => [t, d])));
 // Filter values: 'All', 'D:<district>' (whole district) or 'T:<taluk>' (single taluk)
 const locMatch = (j, f) => f === 'All' || (f.startsWith('D:') ? TALUK_DISTRICT[j.town] === f.slice(2) : j.town === f.slice(2));
