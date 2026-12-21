@@ -30,6 +30,8 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
 };
 
+ICON.more = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
+
 const S = {
   user: null,
   ready: false,
@@ -45,6 +47,7 @@ const S = {
   expanded: null,
   filtersOpen: false,
   switchPrompt: false,
+  menuOpen: false,
   viewed: new Set(),
   post: { err: '' },
   toast: '',
@@ -293,7 +296,7 @@ function seekHTML() {
   <header class="top">
     <div class="topbar">
       <span class="brand"><img src="logo.svg" alt="" width="26" height="26">MyJoli</span>
-      ${accountChip()}
+      ${seekTopbarRight()}
     </div>
     ${modeSwitchHTML()}
   </header>
@@ -308,11 +311,32 @@ function seekHTML() {
   <div id="results">${resultsHTML()}</div>`;
 }
 
+function seekTopbarRight() {
+  return `<div class="topbar-right">
+    ${accountChip()}
+    <div class="menu-wrap">
+      <button class="icon-btn" data-act="menu" aria-label="More options" aria-expanded="${S.menuOpen}">${ICON.more}</button>
+      ${S.menuOpen ? menuHTML() : ''}
+    </div>
+  </div>`;
+}
+
+function menuHTML() {
+  return `<div class="menu" role="menu">
+    <button role="menuitem" data-act="menu-go" data-v="find">Vacancies</button>
+    <button role="menuitem" data-act="menu-go" data-v="account">Account</button>
+    <button role="menuitem" data-act="menu-switch">Switch to hiring</button>
+    ${isStandalone() || inAppBrowser() ? '' : '<button role="menuitem" data-act="install-help">Install app</button>'}
+  </div>`;
+}
+
 function accountPageHTML() {
+  const right = S.mode === 'hire' ? accountChip() : seekTopbarRight();
   return `
   <header class="top">
     <div class="topbar">
       <span class="brand"><img src="logo.svg" alt="" width="26" height="26">MyJoli</span>
+      ${right}
     </div>
     ${modeSwitchHTML()}
   </header>
@@ -409,6 +433,7 @@ function hireBody() {
 
 /* ---------- bottom navigation ---------- */
 function dockHTML() {
+  if (S.mode !== 'hire') return '';
   if (S.mode === 'hire') {
     return `<nav class="dock dock-hire" aria-label="Hiring navigation">
       <div class="seg">
@@ -805,6 +830,7 @@ async function googleSignIn(pending = null, id = null) {
 }
 
 async function handleInstall() {
+  S.menuOpen = false;
   if (S.installEvt) {
     const evt = S.installEvt;
     S.modal = null;
@@ -829,6 +855,10 @@ document.addEventListener('click', async e => {
     if (S.modal?.t === 'filters') S.draft = null;
     S.modal = null;
     return render();
+  }
+  if (S.menuOpen && !e.target.closest('.menu-wrap')) {
+    S.menuOpen = false;
+    render();
   }
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -911,6 +941,20 @@ document.addEventListener('click', async e => {
       S.tourStep++;
       if (S.tourStep >= TOUR.length) return finishTour();
       return render();
+    case 'menu':
+      S.menuOpen = !S.menuOpen;
+      return render();
+    case 'menu-go':
+      S.menuOpen = false;
+      S.tab = v;
+      return render();
+    case 'menu-switch':
+      S.menuOpen = false;
+      S.tab = 'find';
+      S.switchPrompt = true;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     case 'copy-link':
       try {
         await navigator.clipboard.writeText(location.href);

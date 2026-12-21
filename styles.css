@@ -390,3 +390,22 @@ body.dock-hidden .dock { transform: translate(-50%, calc(100% + 40px)); }
 }
 .fab:active { transform: scale(.96); }
 .fab svg { width: 20px; height: 20px; }
+
+/* Job seeker top bar: account, then a three-dot menu */
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.icon-btn {
+  width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0;
+}
+.icon-btn svg { width: 20px; height: 20px; }
+.menu-wrap { position: relative; }
+.menu {
+  position: absolute; top: calc(100% + 8px); right: 0; min-width: 210px; z-index: 30;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px;
+  box-shadow: 0 20px 44px -14px rgba(26, 20, 51, .38); animation: rise .2s ease;
+}
+.menu button {
+  display: block; width: 100%; text-align: left; padding: 12px 14px; border: 0; border-radius: 10px;
+  background: none; color: var(--ink); font-weight: 600; font-size: 15px;
+}
+.menu button:hover, .menu button:active { background: var(--accent-soft); color: var(--accent); }
