@@ -410,11 +410,11 @@ function hireBody() {
 /* ---------- bottom navigation ---------- */
 function dockHTML() {
   if (S.mode === 'hire') {
-    return `<nav class="dock" aria-label="Hiring navigation">
+    return `<nav class="dock dock-hire" aria-label="Hiring navigation">
       <div class="seg">
         <button role="tab" aria-selected="${S.tab === 'mine'}" data-act="tab" data-v="mine">${ICON.mine}<span>My vacancies</span></button>
-        <button class="dock-primary" data-act="post" aria-label="Post a new vacancy">${ICON.plus}<span>Post vacancy</span></button>
       </div>
+      <button class="fab" data-act="post" aria-label="Post a new vacancy">${ICON.plus}<span>Post vacancy</span></button>
     </nav>`;
   }
   return `<nav class="dock" aria-label="Job seeker navigation">
@@ -947,6 +947,14 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- boot ---------- */
+let lastScrollY = 0;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY;
+  if (y > lastScrollY + 8 && y > 120) document.body.classList.add('dock-hidden');
+  else if (y < lastScrollY - 8) document.body.classList.remove('dock-hidden');
+  lastScrollY = Math.max(0, y);
+}, { passive: true });
+
 onAuthStateChanged(auth, user => {
   S.user = user;
   refresh();
