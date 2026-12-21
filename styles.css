@@ -409,3 +409,13 @@ body.dock-hidden .dock { transform: translate(-50%, calc(100% + 40px)); }
   background: none; color: var(--ink); font-weight: 600; font-size: 15px;
 }
 .menu button:hover, .menu button:active { background: var(--accent-soft); color: var(--accent); }
+
+/* Switch to hiring: floating card centred over the page */
+.center-overlay { align-items: center; padding: 20px; }
+.notice-card.floating {
+  width: 100%; max-width: 380px; margin: 0; padding: 22px;
+  border-radius: 22px; box-shadow: 0 30px 60px -20px rgba(14, 11, 26, .5);
+  animation: up .3s cubic-bezier(.2, .8, .2, 1);
+}
+.notice-card.floating b { font-size: 18px; }
+.notice-card.floating .notice-actions { margin-top: 16px; }

@@ -149,6 +149,7 @@ function render() {
     page +
     dockHTML() +
     (S.modal ? modalHTML() : '') +
+    (S.switchPrompt ? switchPromptHTML() : '') +
     (S.tour ? tourHTML() : '') +
     (S.toast ? toastHTML() : '');
 }
@@ -300,7 +301,6 @@ function seekHTML() {
     </div>
     ${modeSwitchHTML()}
   </header>
-  ${S.switchPrompt ? switchPromptHTML() : ''}
   <p class="eyebrow">Job seeker · free</p>
   <h1>Vacancies</h1>
   <p class="sub">Part-time and full-time work at local shops across Kerala.</p>
@@ -620,14 +620,16 @@ function installSheet() {
 }
 
 function switchPromptHTML() {
-  return `<section class="notice-card" role="region" aria-label="Switch to hiring">
-    <b>Switch to hiring?</b>
-    <span>You will see tools for posting vacancies. Your job search is not affected.</span>
-    <div class="notice-actions">
-      <button class="btn sm" data-act="confirm-hire">Switch to hiring</button>
-      <button class="btn ghost sm" data-act="cancel-switch">Keep looking</button>
-    </div>
-  </section>`;
+  return `<div class="overlay center-overlay" data-switch-backdrop>
+    <section class="notice-card floating" role="dialog" aria-modal="true" aria-label="Switch to hiring">
+      <b>Switch to hiring?</b>
+      <span>You will see tools for posting vacancies. Your job search is not affected.</span>
+      <div class="notice-actions">
+        <button class="btn sm" data-act="confirm-hire">Switch to hiring</button>
+        <button class="btn ghost sm" data-act="cancel-switch">Keep looking</button>
+      </div>
+    </section>
+  </div>`;
 }
 
 function inAppBannerHTML() {
@@ -851,6 +853,10 @@ function finishTour() {
 
 /* ---------- event handling ---------- */
 document.addEventListener('click', async e => {
+  if (e.target.matches('[data-switch-backdrop]')) {
+    S.switchPrompt = false;
+    return render();
+  }
   if (e.target.matches('[data-overlay]')) {
     if (S.modal?.t === 'filters') S.draft = null;
     S.modal = null;
@@ -952,9 +958,7 @@ document.addEventListener('click', async e => {
       S.menuOpen = false;
       S.tab = 'find';
       S.switchPrompt = true;
-      render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
+      return render();
     case 'copy-link':
       try {
         await navigator.clipboard.writeText(location.href);
@@ -983,6 +987,10 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.switchPrompt) {
+    S.switchPrompt = false;
+    return render();
+  }
   if (e.key === 'Escape' && S.modal) {
     if (S.modal.t === 'filters') S.draft = null;
     S.modal = null;
