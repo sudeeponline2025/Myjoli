@@ -141,16 +141,15 @@ function render() {
   document.body.dataset.mode = S.mode || 'seek';
   const banner = inAppBrowser() ? inAppBannerHTML() : '';
   if (!S.mode) {
-    $('app').innerHTML = banner + chooserHTML() + (S.toast ? toastHTML() : '');
-    return;
+    $('app').innerHTML = banner + chooserHTML();
+  } else {
+    $('app').innerHTML = banner + (S.mode === 'hire' ? hireHTML() : seekHTML()) + dockHTML();
   }
-  const page = banner + (S.mode === 'hire' ? hireHTML() : seekHTML());
-  $('app').innerHTML =
-    page +
-    dockHTML() +
+  // Overlays sit outside the page so they are always centred on the screen.
+  $('overlay-root').innerHTML =
     (S.modal ? modalHTML() : '') +
     (S.switchPrompt ? switchPromptHTML() : '') +
-    (S.tour ? tourHTML() : '') +
+    (S.tour && S.mode ? tourHTML() : '') +
     (S.toast ? toastHTML() : '');
 }
 
