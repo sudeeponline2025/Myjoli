@@ -42,6 +42,8 @@ const S = {
   contact: null,
   signing: false,
   signErr: '',
+  expanded: null,
+  viewed: new Set(),
   post: { err: '' },
   toast: '',
   tour: localStorage.getItem('myjoli_tour') !== 'done',
@@ -195,6 +197,7 @@ function chooserHTML() {
 }
 
 function jobRow(j) {
+  if (S.expanded === j.id && !isOwn(j)) return jobCardHTML(j);
   const own = isOwn(j);
   const pt = j.jt === 'Part-time';
   const name = j.title || j.shop || 'Vacancy';
@@ -210,6 +213,48 @@ function jobRow(j) {
     </span>
     <span class="pay">${pay}</span>
   </button>`;
+}
+
+// The open vacancy, shown as a card in the same place in the list.
+function jobCardHTML(j) {
+  const name = j.title || j.shop || 'Vacancy';
+  const rows = [
+    j.jt && ['Job type', esc(j.jt)],
+    j.hrs && ['Hours', `${esc(j.hrs)} a day`],
+    ['Pay', j.pay ? `Rs ${esc(j.pay)} ${esc(j.unit || '')}` : 'Not stated'],
+    ['Town', esc(j.town)]
+  ].filter(Boolean);
+  const contacted = S.contact && S.contact.id === j.id;
+  let action;
+  if (contacted) {
+    const wa = `https://wa.me/91${S.contact.phone}?text=${encodeURIComponent(WA_TEXT)}`;
+    action = `<a class="btn green" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn ghost" href="tel:+91${S.contact.phone}">Call ${esc(mask(S.contact.phone))}</a>`;
+  } else if (S.user) {
+    action = `<button class="btn" data-act="contact" data-id="${esc(j.id)}">Contact shop</button>`;
+  } else {
+    action = `<button class="btn" data-act="google" data-pending="contact" data-id="${esc(j.id)}" ${S.signing ? 'disabled' : ''}>${S.signing ? 'Signing in…' : 'Continue with Google to contact'}</button>`;
+  }
+  return `
+  <article class="job-card" id="job-${esc(j.id)}" style="--c:${colorFor(name)}">
+    <button class="job-head" data-act="open" data-id="${esc(j.id)}" aria-expanded="true">
+      <span class="mono" aria-hidden="true">${esc(initials(name))}</span>
+      <span class="meta">
+        <span class="name">${esc(name)}</span>
+        ${j.shop ? `<span class="desc">${esc(j.shop)}</span>` : ''}
+        <span class="tags">${esc(j.town)}${j.jt ? ' · ' + esc(j.jt) : ''}</span>
+      </span>
+      <span class="pay">${j.pay ? `Rs ${esc(j.pay)}<small>${esc(j.unit || '')}</small>` : '<small>Not stated</small>'}</span>
+    </button>
+    <div class="job-body">
+      <div class="group">${rows.map(([l, v]) => `<div class="field"><span>${l}</span><span>${v}</span></div>`).join('')}</div>
+      <div class="group"><div class="field stack"><span class="sub small">About the work</span><p class="body">${esc(j.desc)}</p></div></div>
+      ${errorHTML()}
+      ${action}
+      ${!S.user && !contacted ? '<p class="sub small center">Browsing is free. Sign in only when you want the shop’s number.</p>' : ''}
+      <button class="linkbtn full" data-act="report" data-id="${esc(j.id)}">Report this listing</button>
+    </div>
+  </article>`;
 }
 
 /* ---------- job seeker screens ---------- */
@@ -355,7 +400,7 @@ function sheetHead(title) {
 }
 
 const SHEETS = {
-  job: jobSheet, contact: contactSheet, post: postSheet, signin: signinSheet, manage: manageSheet,
+  contact: contactSheet, post: postSheet, signin: signinSheet, manage: manageSheet,
   report: reportSheet, filters: filtersSheet, install: installSheet, 'switch-hire': switchHireSheet, openbrowser: openBrowserSheet
 };
 
@@ -565,9 +610,15 @@ function openJob(id) {
   const j = findJob(id);
   if (!j || isOwn(j)) return;
   S.signErr = '';
-  S.modal = { t: 'job', id };
+  S.expanded = S.expanded === id ? null : id;
   render();
-  updateDoc(doc(db, 'jobs', id), { views: increment(1) }).catch(() => {});
+  if (S.expanded) {
+    if (!S.viewed.has(id)) {
+      S.viewed.add(id);
+      updateDoc(doc(db, 'jobs', id), { views: increment(1) }).catch(() => {});
+    }
+    requestAnimationFrame(() => document.getElementById('job-' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  }
 }
 
 function openManage(id) {
@@ -594,7 +645,6 @@ async function openContact(id) {
     const snap = await getDoc(doc(db, 'contacts', id));
     if (!snap.exists()) return toast('Contact details are not available for this vacancy.');
     S.contact = { id, phone: snap.data().phone };
-    S.modal = { t: 'contact' };
     render();
   } catch (e) {
     toast(friendly(e));
