@@ -1,5 +1,5 @@
 // Bump CACHE on every release so users receive new files.
-const CACHE = 'myjoli-v18';
+const CACHE = 'myjoli-v19';
 const SHELL = [
   './',
   './index.html',

@@ -336,3 +336,17 @@ h2 { font-weight: 800; font-size: 22px; letter-spacing: -0.02em; margin: 0; }
 .job-body .btn + .btn { margin-top: 10px; }
 .job-body .btn.ghost { margin-top: 10px; }
 .job-body .linkbtn.full { margin-top: 8px; }
+
+/* Filters open as a card under the Filters button */
+.filter-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: var(--shadow); padding: 4px 16px 16px; margin: 12px 0 4px;
+}
+.filter-card .fsec { margin-top: 16px; }
+.filter-card .group { background: var(--bg); box-shadow: none; }
+.filter-card .seg.big { background: var(--bg); }
+.filter-head { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; }
+.filter-head b { font-size: 17px; font-weight: 800; }
+.filter-actions { display: flex; gap: 10px; margin-top: 16px; }
+.filter-actions .btn { margin-top: 0; }
+.filter-actions .btn.ghost { width: auto; padding: 0 22px; }

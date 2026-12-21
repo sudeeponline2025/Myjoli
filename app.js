@@ -43,6 +43,7 @@ const S = {
   signing: false,
   signErr: '',
   expanded: null,
+  filtersOpen: false,
   viewed: new Set(),
   post: { err: '' },
   toast: '',
@@ -316,9 +317,10 @@ function barHTML() {
   return `
   ${installCardHTML()}
   <div class="toolbar">
-    <button class="link-btn" data-act="open-filters" aria-haspopup="dialog">Filters${chips.length ? `<sup>${chips.length}</sup>` : ''}</button>
+    <button class="link-btn" data-act="open-filters" aria-expanded="${S.filtersOpen}">Filters${chips.length ? `<sup>${chips.length}</sup>` : ''}</button>
     <span class="count" aria-live="polite">${count}</span>
   </div>
+  ${S.filtersOpen ? `<div class="filter-card" id="filter-panel">${filterPanelInner()}</div>` : ''}
   ${chips.length ? `
     <div class="active-row" aria-label="Active filters">
       ${chips.map(c => `<button class="token" data-act="remove-filter" data-k="${c.k}" aria-label="Remove ${esc(c.label)}">${esc(c.label)}<span aria-hidden="true">×</span></button>`).join('')}
@@ -401,7 +403,7 @@ function sheetHead(title) {
 
 const SHEETS = {
   contact: contactSheet, post: postSheet, signin: signinSheet, manage: manageSheet,
-  report: reportSheet, filters: filtersSheet, install: installSheet, 'switch-hire': switchHireSheet, openbrowser: openBrowserSheet
+  report: reportSheet, install: installSheet, 'switch-hire': switchHireSheet, openbrowser: openBrowserSheet
 };
 
 function sheetBody() {
@@ -427,10 +429,11 @@ function radioRow(k, v, checked, label) {
   </button>`;
 }
 
-function filtersSheet() {
-  const d = S.draft;
+function filterPanelInner() {
+  const d = S.draft || S.filter;
   const n = countDraft();
-  return `${sheetHead('Filters')}
+  return `
+    <div class="filter-head"><b>Filters</b><button class="link-btn sm" data-act="close-filters">Close</button></div>
     <div class="fsec">Location</div>
     <div class="group">
       <div class="field"><label for="fl">Area</label><select id="fl">
@@ -456,7 +459,7 @@ function filtersSheet() {
       ${radioRow('sort', 'new', d.sort === 'new', 'Newest first')}
       ${radioRow('sort', 'pay', d.sort === 'pay', 'Highest pay')}
     </div>
-    <div class="sheet-footer">
+    <div class="filter-actions">
       <button class="btn ghost" data-act="reset-draft">Reset</button>
       <button class="btn" data-act="apply-filters">${n ? `Show ${plural(n, 'vacancy', 'vacancies')}` : 'No matches'}</button>
     </div>`;
@@ -627,15 +630,28 @@ function openManage(id) {
 }
 
 function openFilters() {
+  if (S.filtersOpen) return closeFilters();
   S.draft = { ...S.filter };
-  S.modal = { t: 'filters' };
+  S.filtersOpen = true;
   render();
+}
+
+function closeFilters() {
+  S.filtersOpen = false;
+  S.draft = null;
+  render();
+}
+
+// Repaints only the filter card, so choices do not flicker the results.
+function paintFilterPanel() {
+  const el = document.getElementById('filter-panel');
+  if (el) el.innerHTML = filterPanelInner();
 }
 
 function applyFilters() {
   S.filter = { ...S.filter, ...S.draft };
   S.draft = null;
-  S.modal = null;
+  S.filtersOpen = false;
   render();
 }
 
@@ -794,10 +810,12 @@ document.addEventListener('click', async e => {
       return openFilters();
     case 'draft':
       S.draft[k] = v;
-      return paintSheet();
+      return paintFilterPanel();
     case 'reset-draft':
       S.draft = { ...DEFAULT_FILTER };
-      return paintSheet();
+      return paintFilterPanel();
+    case 'close-filters':
+      return closeFilters();
     case 'apply-filters':
       return applyFilters();
     case 'remove-filter':
@@ -871,7 +889,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id !== 'fl' || !S.draft) return;
   S.draft.town = e.target.value;
-  paintSheet();
+  paintFilterPanel();
 });
 
 document.addEventListener('keydown', e => {
