@@ -1,12 +1,5 @@
 {
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "www.myjoli.in" }],
-      "destination": "https://myjoli.in/:path*",
-      "permanent": true
-    }
-  ],
+  "trailingSlash": false,
   "headers": [
     {
       "source": "/sw.js",
